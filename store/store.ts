@@ -43,6 +43,10 @@ interface Member {
 interface Store {
 	activeUsers: UserResponse[];
 	assuranceCase: AssuranceCaseResponse | null;
+	// Increases after each successful case-information write (save, feature
+	// image upload or removal). Those writes do not touch `assuranceCase`, so
+	// this gives the toolbar a plain value to re-run its change check on.
+	bumpCaseInformationVersion: () => void;
 	// Case information sheet state (ADR 0003 §1/§2 — the title-click sheet and
 	// the toolbar's "Case Information" button are two entry points onto the
 	// same component; both flip this one flag so the sheet lives in a single
@@ -55,6 +59,7 @@ interface Store {
 	// clears it after focusing, so it doesn't stick around for the next
 	// manual open.
 	caseInformationFocusField: string | null;
+	caseInformationVersion: number;
 	caseNotes: CommentResponse[];
 	commentsSheetNode: Node | null;
 	// Comments sheet state
@@ -293,6 +298,12 @@ const useStore = create<Store>((set, get) => ({
 		set({ commentsSheetNode: node });
 	},
 	// Case information sheet state
+	caseInformationVersion: 0,
+	bumpCaseInformationVersion: () => {
+		set((state) => ({
+			caseInformationVersion: state.caseInformationVersion + 1,
+		}));
+	},
 	caseDetailsOpen: false,
 	setCaseDetailsOpen: (open: boolean) => {
 		set({ caseDetailsOpen: open });
