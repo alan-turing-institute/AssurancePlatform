@@ -297,13 +297,15 @@ const useStore = create<Store>((set, get) => ({
 	setCommentsSheetNode: (node: Node | null) => {
 		set({ commentsSheetNode: node });
 	},
-	// Case information sheet state
+	// Count of successful case-information writes; the header's change check
+	// reads it because those writes do not replace `assuranceCase`.
 	caseInformationVersion: 0,
 	bumpCaseInformationVersion: () => {
 		set((state) => ({
 			caseInformationVersion: state.caseInformationVersion + 1,
 		}));
 	},
+	// Case information sheet state
 	caseDetailsOpen: false,
 	setCaseDetailsOpen: (open: boolean) => {
 		set({ caseDetailsOpen: open });

@@ -55,7 +55,7 @@ const Header = ({ setOpen }: HeaderProps) => {
 	// touch it) — without it this only fetched once on mount and the canvas
 	// badge's amber "changes pending" dot stayed stale until a page reload.
 	// Case-information writes never replace `assuranceCase`, so the counter
-	// the hook bumps on success is part of the key too; the memo keeps the key
+	// useCaseInformation bumps on success is part of the key too; the memo keeps the key
 	// stable across ordinary re-renders.
 	const changeRefreshKey = useMemo(
 		() => ({ assuranceCase, caseInformationVersion }),

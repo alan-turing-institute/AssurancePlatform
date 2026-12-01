@@ -3,6 +3,7 @@ import { HttpResponse, http } from "msw";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/src/__tests__/mocks/server";
+import useStore from "@/store/store";
 import { useCaseInformation } from "../use-case-information";
 
 const CASE_ID = "case-1";
@@ -136,12 +137,14 @@ describe("useCaseInformation", () => {
 		await waitFor(() => expect(result.current.loading).toBe(false));
 
 		const file = new File(["x"], "feature.png", { type: "image/png" });
+		const versionBefore = useStore.getState().caseInformationVersion;
 		let uploadResult: boolean | undefined;
 		await act(async () => {
 			uploadResult = await result.current.uploadFeatureImage(file);
 		});
 
 		expect(uploadResult).toBe(true);
+		expect(useStore.getState().caseInformationVersion).toBe(versionBefore + 1);
 		expect(result.current.information?.featureImageUrl).toBe(
 			"/uploads/cases/new.png"
 		);
@@ -168,6 +171,7 @@ describe("useCaseInformation", () => {
 			"/uploads/cases/old.png"
 		);
 
+		const versionBefore = useStore.getState().caseInformationVersion;
 		let removeResult: boolean | undefined;
 		await act(async () => {
 			removeResult = await result.current.removeFeatureImage();
@@ -175,5 +179,28 @@ describe("useCaseInformation", () => {
 
 		expect(removeResult).toBe(true);
 		expect(result.current.information?.featureImageUrl).toBeNull();
+		expect(useStore.getState().caseInformationVersion).toBe(versionBefore + 1);
+	});
+
+	it("uploadFeatureImage() leaves caseInformationVersion unchanged when the POST fails", async () => {
+		server.use(
+			http.get(INFORMATION_PATH, () => HttpResponse.json(null)),
+			http.post(IMAGE_PATH, () =>
+				HttpResponse.json({ error: "Upload failed" }, { status: 500 })
+			)
+		);
+
+		const { result } = renderHook(() => useCaseInformation(CASE_ID));
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		const file = new File(["x"], "feature.png", { type: "image/png" });
+		const versionBefore = useStore.getState().caseInformationVersion;
+		let uploadResult: boolean | undefined;
+		await act(async () => {
+			uploadResult = await result.current.uploadFeatureImage(file);
+		});
+
+		expect(uploadResult).toBe(false);
+		expect(useStore.getState().caseInformationVersion).toBe(versionBefore);
 	});
 });
