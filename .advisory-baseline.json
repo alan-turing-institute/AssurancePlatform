@@ -1,5 +1,14 @@
 [
   {
+    "ghsa": "GHSA-ghv9-86vm-4v8m",
+    "package": "cross-spawn",
+    "severity": "critical",
+    "scope": "prod",
+    "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6). argon2 uses cross-env only in its install script (cross-env ZERO_AR_DATE=1 node-gyp-build), when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is command injection on Windows when spawning batch files, and the app is built and run on Linux. Development-only paths: semantic-release and its npm and git plugins through execa, and prisma-dbml-generator through @prisma/generator-helper. The fix is cross-spawn 7.1.0, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
     "ghsa": "GHSA-ggr8-5vv4-36mx",
     "package": "deepmerge-ts",
     "severity": "high",
