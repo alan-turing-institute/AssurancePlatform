@@ -7,6 +7,7 @@ import type { CaseInformationData } from "@/lib/schemas/case-information";
 // §1), so this can't drift from the real record shape.
 import type { CaseInformationSnapshot } from "@/lib/services/case-information-service";
 import { toast } from "@/lib/toast";
+import useStore from "@/store/store";
 
 interface UseCaseInformationReturn {
 	/**
@@ -42,6 +43,11 @@ export function useCaseInformation(
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving] = useState(false);
 	const [uploadingImage, setUploadingImage] = useState(false);
+	// Stable store action; successful writes call it so the toolbar re-checks
+	// for unpublished changes.
+	const bumpCaseInformationVersion = useStore(
+		(state) => state.bumpCaseInformationVersion
+	);
 
 	// Tracks the most recently *requested* caseId so an in-flight fetch that
 	// resolves after a later caseId change (e.g. a fast case switch) doesn't
@@ -116,6 +122,7 @@ export function useCaseInformation(
 
 				const data = await response.json();
 				setInformation(data);
+				bumpCaseInformationVersion();
 				toast({
 					variant: "success",
 					title: "Case information saved",
@@ -132,7 +139,7 @@ export function useCaseInformation(
 				setSaving(false);
 			}
 		},
-		[caseId]
+		[caseId, bumpCaseInformationVersion]
 	);
 
 	const uploadFeatureImage = useCallback(
@@ -167,6 +174,7 @@ export function useCaseInformation(
 					sector: prev?.sector ?? null,
 					featureImageUrl: data.featureImageUrl,
 				}));
+				bumpCaseInformationVersion();
 				return true;
 			} catch {
 				toast({
@@ -179,7 +187,7 @@ export function useCaseInformation(
 				setUploadingImage(false);
 			}
 		},
-		[caseId]
+		[caseId, bumpCaseInformationVersion]
 	);
 
 	const removeFeatureImage = useCallback(async (): Promise<boolean> => {
@@ -205,6 +213,7 @@ export function useCaseInformation(
 			setInformation((prev) =>
 				prev ? { ...prev, featureImageUrl: null } : prev
 			);
+			bumpCaseInformationVersion();
 			return true;
 		} catch {
 			toast({
@@ -216,7 +225,7 @@ export function useCaseInformation(
 		} finally {
 			setUploadingImage(false);
 		}
-	}, [caseId]);
+	}, [caseId, bumpCaseInformationVersion]);
 
 	return {
 		forCaseId,

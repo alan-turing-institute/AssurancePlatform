@@ -1,6 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCaseInformation } from "@/hooks/use-case-information";
 import { useStatusModal } from "@/hooks/use-status-modal";
 import { server } from "@/src/__tests__/mocks/server";
 import useStore from "@/store/store";
@@ -108,5 +110,51 @@ describe("Header — canvas publish badge reacts live to structural edits (no re
 
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(requestCount).toBe(1);
+	});
+
+	it("re-checks after a successful case-information write, not after a failed one or a re-render", async () => {
+		const INFORMATION_PATH = `/api/cases/${CASE_ID}/information`;
+		const info = {
+			description: "New",
+			authors: null,
+			sector: null,
+			featureImageUrl: null,
+		};
+		let requestCount = 0;
+		let saveShouldFail = true;
+		server.use(
+			http.get(CHANGES_PATH, () => {
+				requestCount += 1;
+				return changesResponse(requestCount > 1);
+			}),
+			http.get(INFORMATION_PATH, () => HttpResponse.json(info)),
+			http.put(INFORMATION_PATH, () =>
+				saveShouldFail
+					? HttpResponse.json({}, { status: 500 })
+					: HttpResponse.json(info)
+			)
+		);
+
+		const { rerender } = render(<Header setOpen={vi.fn()} />);
+		const { result } = renderHook(() => useCaseInformation(CASE_ID));
+		await waitFor(() => expect(requestCount).toBe(1));
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		await act(async () => {
+			await result.current.save({ description: "New" });
+		});
+		rerender(<Header setOpen={vi.fn()} />);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(requestCount).toBe(1);
+
+		saveShouldFail = false;
+		await act(async () => {
+			await result.current.save({ description: "New" });
+		});
+
+		await waitFor(() => expect(requestCount).toBe(2));
+		await waitFor(() =>
+			expect(screen.getByTitle("Changes pending")).toBeInTheDocument()
+		);
 	});
 });

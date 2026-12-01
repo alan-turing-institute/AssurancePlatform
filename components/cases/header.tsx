@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type React from "react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useReactFlow, useUpdateNodeInternals } from "reactflow";
 import SearchNodes from "@/components/cases/search-nodes";
 import { useChangeDetection } from "@/hooks/use-change-detection";
@@ -21,7 +21,8 @@ interface HeaderProps {
 }
 
 const Header = ({ setOpen }: HeaderProps) => {
-	const { nodes, assuranceCase, setAssuranceCase } = useStore();
+	const { nodes, assuranceCase, setAssuranceCase, caseInformationVersion } =
+		useStore();
 	const router = useRouter();
 	const _updateNodeInternals = useUpdateNodeInternals();
 	const statusModal = useStatusModal();
@@ -53,10 +54,17 @@ const Header = ({ setOpen }: HeaderProps) => {
 	// this object; comment mutations live in separate store slices and never
 	// touch it) — without it this only fetched once on mount and the canvas
 	// badge's amber "changes pending" dot stayed stale until a page reload.
+	// Case-information writes never replace `assuranceCase`, so the counter
+	// useCaseInformation bumps on success is part of the key too; the memo keeps the key
+	// stable across ordinary re-renders.
+	const changeRefreshKey = useMemo(
+		() => ({ assuranceCase, caseInformationVersion }),
+		[assuranceCase, caseInformationVersion]
+	);
 	const { hasChanges } = useChangeDetection({
 		caseId: assuranceCase?.id ?? null,
 		enabled: currentStatus === "PUBLISHED",
-		refreshKey: assuranceCase,
+		refreshKey: changeRefreshKey,
 	});
 
 	const _handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
