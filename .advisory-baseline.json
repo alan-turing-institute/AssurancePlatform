@@ -70,5 +70,23 @@
     "reason": "development-only: .>@semantic-release/github>undici (7.29.1), release tooling that calls the GitHub API; not reported by audit --prod, and the application loads 6.29.1",
     "owner": "maintainers",
     "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-hrxw-jjj6-2g2j",
+    "package": "dompurify",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production path .>@streamdown/mermaid>mermaid>dompurify (3.4.18); no development-only path. The flaw is a bypass of the SAFE_FOR_TEMPLATES option. Mermaid 11.17.2 sanitises label text with the dompurifyConfig the application passes, otherwise with { FORBID_TAGS: [\"style\"] }, and its script removal uses the defaults. The application passes no dompurifyConfig and no mermaid options, and @streamdown/mermaid sets only securityLevel strict, so SAFE_FOR_TEMPLATES is never enabled and the bypass cannot occur. It runs in the browser when mermaid diagrams render in Case Assistant replies and reasoning. The fix is dompurify 3.5.0, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-m6qr-m48x-3xhh",
+    "package": "cross-spawn",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6); no 6.x copy is installed. argon2 uses cross-env only in its install script, when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is argument injection on Windows through backslashes before a double quote, and the app is built and run on Linux. The fix is cross-spawn 7.1.0, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
   }
 ]
