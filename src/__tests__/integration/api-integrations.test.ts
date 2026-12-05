@@ -121,6 +121,30 @@ describe("GET /api/integrations", () => {
 		expect(revoked?.revokedAt).not.toBeNull();
 		expect(expired?.expiresAt).not.toBeNull();
 	});
+
+	it("lists the replacement's id on a rotated token and null otherwise", async () => {
+		const owner = await createTestUser();
+		const { integration } = await createTestIntegrationWithSystemUser(owner.id);
+		const replacement = await createTestApiToken(integration.id);
+		const rotated = await createTestApiToken(integration.id, {
+			replacedByTokenId: replacement.id,
+		});
+		await mockAuth(owner.id, owner.username, owner.email);
+
+		const { GET } = await import("@/app/api/integrations/route");
+		const body = await (await GET()).json();
+
+		const tokens = body.integrations[0].tokens as Array<{
+			id: string;
+			replacedByTokenId: string | null;
+		}>;
+		expect(tokens.find((t) => t.id === rotated.id)?.replacedByTokenId).toBe(
+			replacement.id
+		);
+		expect(
+			tokens.find((t) => t.id === replacement.id)?.replacedByTokenId
+		).toBeNull();
+	});
 });
 
 describe("POST /api/integrations", () => {
@@ -291,6 +315,56 @@ describe("PATCH /api/integrations/[id] — permission matrix", () => {
 			"case:read",
 			"health:evidence:read",
 		]);
+	});
+
+	it.each([
+		["null", null],
+		["an empty string", ""],
+		["only spaces", "   "],
+	])("removes the description when it is sent as %s, with nothing else in the request", async (_name, blank) => {
+		const owner = await createTestUser();
+		const { integration } = await createTestIntegrationWithSystemUser(
+			owner.id,
+			{ description: "old text" }
+		);
+		await mockAuth(owner.id, owner.username, owner.email);
+
+		const { PATCH } = await import("@/app/api/integrations/[id]/route");
+		const response = await PATCH(
+			jsonRequest(`/api/integrations/${integration.id}`, "PATCH", {
+				description: blank,
+			}),
+			idParams(integration.id)
+		);
+
+		expect(response.status).toBe(200);
+		const inDb = await prisma.integration.findUnique({
+			where: { id: integration.id },
+		});
+		expect(inDb?.description).toBeNull();
+	});
+
+	it("leaves the description as it was when the request leaves it out", async () => {
+		const owner = await createTestUser();
+		const { integration } = await createTestIntegrationWithSystemUser(
+			owner.id,
+			{ description: "old text", scopes: ["case:read"] }
+		);
+		await mockAuth(owner.id, owner.username, owner.email);
+
+		const { PATCH } = await import("@/app/api/integrations/[id]/route");
+		const response = await PATCH(
+			jsonRequest(`/api/integrations/${integration.id}`, "PATCH", {
+				scopes: ["case:read", "health:evidence:read"],
+			}),
+			idParams(integration.id)
+		);
+
+		expect(response.status).toBe(200);
+		const inDb = await prisma.integration.findUnique({
+			where: { id: integration.id },
+		});
+		expect(inDb?.description).toBe("old text");
 	});
 
 	it("returns 404 'Integration not found' for a nonexistent id", async () => {
@@ -855,6 +929,72 @@ describe("Lifecycle conflict responses (409) — route level", () => {
 			tokenParams(integration.id, apiToken.id)
 		);
 		expect(response.status).toBe(409);
+	});
+
+	it("rotate: 409 and no replacement when the token is past its end date; a token still in date rotates", async () => {
+		const owner = await createTestUser();
+		const { integration } = await createTestIntegrationWithSystemUser(owner.id);
+		const expired = await createTestApiToken(integration.id, {
+			expiresAt: new Date(Date.now() - 60_000),
+		});
+		await mockAuth(owner.id, owner.username, owner.email);
+
+		const { POST } = await import(
+			"@/app/api/integrations/[id]/tokens/[tokenId]/rotate/route"
+		);
+		const refused = await POST(
+			jsonRequest(
+				`/api/integrations/${integration.id}/tokens/${expired.id}/rotate`,
+				"POST"
+			),
+			tokenParams(integration.id, expired.id)
+		);
+		expect(refused.status).toBe(409);
+		expect((await refused.json()).error).toBe("Cannot rotate an expired token");
+		expect(
+			await prisma.apiToken.count({ where: { integrationId: integration.id } })
+		).toBe(1);
+
+		const inDate = await createTestApiToken(integration.id, {
+			expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+		});
+		const accepted = await POST(
+			jsonRequest(
+				`/api/integrations/${integration.id}/tokens/${inDate.id}/rotate`,
+				"POST"
+			),
+			tokenParams(integration.id, inDate.id)
+		);
+		expect(accepted.status).toBe(200);
+	});
+
+	it("rotate: a second rotation of the same token is 409 and adds no token", async () => {
+		const owner = await createTestUser();
+		const { integration } = await createTestIntegrationWithSystemUser(owner.id);
+		const apiToken = await createTestApiToken(integration.id);
+		await mockAuth(owner.id, owner.username, owner.email);
+
+		const { POST } = await import(
+			"@/app/api/integrations/[id]/tokens/[tokenId]/rotate/route"
+		);
+		const rotate = () =>
+			POST(
+				jsonRequest(
+					`/api/integrations/${integration.id}/tokens/${apiToken.id}/rotate`,
+					"POST"
+				),
+				tokenParams(integration.id, apiToken.id)
+			);
+		expect((await rotate()).status).toBe(200);
+
+		const second = await rotate();
+		expect(second.status).toBe(409);
+		expect((await second.json()).error).toBe(
+			"Cannot rotate a token that has already been replaced"
+		);
+		expect(
+			await prisma.apiToken.count({ where: { integrationId: integration.id } })
+		).toBe(2);
 	});
 
 	it("rotate: 409 when the token is already revoked", async () => {

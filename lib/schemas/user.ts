@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
+	clearableString,
 	emailSchema,
-	optionalString,
 	requiredString,
 	usernameSchema,
 } from "./base";
@@ -23,8 +23,7 @@ export const passwordSchema = z
 	.regex(
 		/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?~`]/,
 		"Password must contain at least one special character"
-	)
-	.describe("Strong password with uppercase, digit, and special character");
+	);
 
 // ============================================
 // Auth Form Schemas
@@ -142,8 +141,8 @@ export const registerUserSchema = z
 	})
 	.refine(
 		(data) => {
-			if (data.password1 && data.password2) {
-				return data.password1 === data.password2;
+			if (data.password && data.password2 !== undefined) {
+				return data.password === data.password2;
 			}
 			return true;
 		},
@@ -159,8 +158,8 @@ export type RegisterUserSchemaOutput = z.output<typeof registerUserSchema>;
 export const updateUserProfileSchema = z
 	.strictObject({
 		username: requiredString("Username", 1, 150).optional(),
-		firstName: optionalString(150),
-		lastName: optionalString(150),
+		firstName: clearableString(150),
+		lastName: clearableString(150),
 		email: emailSchema.optional(),
 	})
 	.refine((data) => Object.values(data).some((v) => v !== undefined), {

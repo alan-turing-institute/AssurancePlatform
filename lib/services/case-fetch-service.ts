@@ -10,6 +10,7 @@ import {
 	administrableCaseWhere,
 	canAccessCase,
 	getCasePermission,
+	maxPermission,
 	viewableCaseWhere,
 } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,7 @@ import type {
 	PropertyClaimResponse,
 	StrategyResponse,
 } from "@/lib/services/case-response-types";
-import type { Prisma } from "@/src/generated/prisma";
+import type { PermissionLevel, Prisma } from "@/src/generated/prisma";
 import type { ServiceResult } from "@/types/service";
 
 const log = logger.child({ component: "case-fetch-service" });
@@ -38,10 +39,12 @@ const CASE_INCLUDE = {
 		where: { deletedAt: null },
 		include: {
 			children: { where: { deletedAt: null } },
-			comments: true,
+			_count: { select: { comments: true } },
 			evidenceLinksTo: {
 				where: { evidence: { deletedAt: null } },
-				include: { evidence: { include: { comments: true } } },
+				include: {
+					evidence: { include: { _count: { select: { comments: true } } } },
+				},
 			},
 		},
 	},
@@ -249,6 +252,7 @@ function buildAwayGoalStructure(
 		citedCaseName: cited.caseName,
 		citedElementName: cited.elementName,
 		citedCaseAccessible: cited.accessible,
+		commentCount: element._count.comments,
 		comments: [],
 		inSandbox: element.inSandbox,
 		...placeholderFields(element),
@@ -275,6 +279,7 @@ function buildModuleStructure(
 		moduleReferenceDangling: element.moduleReferenceDangling,
 		moduleCaseName: cited.caseName,
 		moduleCaseAccessible: cited.accessible,
+		commentCount: element._count.comments,
 		comments: [],
 		inSandbox: element.inSandbox,
 		...placeholderFields(element),
@@ -443,6 +448,7 @@ function buildGoalStructure(
 		propertyClaims,
 		awayGoals,
 		modules,
+		commentCount: goal._count.comments,
 		comments: [],
 		assumption: goal.assumption ?? "",
 		justification: goal.justification ?? "",
@@ -494,6 +500,7 @@ function buildStrategyStructure(
 		propertyClaims,
 		awayGoals,
 		modules,
+		commentCount: strategy._count.comments,
 		comments: [],
 		assumption: strategy.assumption ?? "",
 		justification: strategy.justification ?? "",
@@ -530,6 +537,7 @@ function buildPropertyClaimStructure(
 			URL: ev.url ?? "",
 			urls: ev.urls || [],
 			propertyClaimId: [claim.id],
+			commentCount: ev._count.comments,
 			comments: [],
 			inSandbox: ev.inSandbox,
 			// Dialogical reasoning (defeaters, ADR 0005 D2).
@@ -578,6 +586,7 @@ function buildPropertyClaimStructure(
 		awayGoals,
 		modules,
 		evidence,
+		commentCount: claim._count.comments,
 		comments: [],
 		assumption: claim.assumption ?? "",
 		justification: claim.justification ?? "",
@@ -741,6 +750,8 @@ export async function getCaseNameForViewer(
 export interface AssuranceCaseSummary {
 	createdDate: string;
 	description?: string;
+	/** Whether the case has a stored screenshot; false means the card needs no image request. */
+	hasScreenshot: boolean;
 	id: string;
 	isDemo?: boolean;
 	kind: CaseKind;
@@ -755,6 +766,59 @@ export interface AssuranceCaseSummary {
 // ---------------------------------------------------------------------------
 // Case list and create service functions
 // ---------------------------------------------------------------------------
+
+/**
+ * Selects only the caller's own grants on a case: their direct permission and
+ * the permissions of the teams they belong to. Without the two filters the
+ * query would return every collaborator's grant. It also selects whether the
+ * case has a screenshot row, without reading the image address.
+ */
+function callerGrantsSelect(userId: string) {
+	return {
+		caseImage: { select: { id: true } },
+		userPermissions: {
+			where: { userId },
+			select: { permission: true },
+		},
+		teamPermissions: {
+			where: { team: { members: { some: { userId } } } },
+			select: { permission: true },
+		},
+	} satisfies Prisma.AssuranceCaseSelect;
+}
+
+/** The front-end level for the highest of the caller's own grants. */
+function levelFromGrants(c: {
+	userPermissions: { permission: PermissionLevel }[];
+	teamPermissions: { permission: PermissionLevel }[];
+}): string {
+	let highest: PermissionLevel | null = null;
+	for (const grant of [...c.userPermissions, ...c.teamPermissions]) {
+		highest = maxPermission(highest, grant.permission);
+	}
+	return mapPermissionToFrontend(highest, false);
+}
+
+/** The summary fields common to every case list. */
+function baseCaseSummary(c: {
+	caseImage: { id: string } | null;
+	createdAt: Date;
+	createdById: string | null;
+	description: string | null;
+	id: string;
+	name: string;
+	updatedAt: Date;
+}) {
+	return {
+		id: c.id,
+		name: c.name,
+		description: c.description ?? undefined,
+		createdDate: c.createdAt.toISOString(),
+		updatedDate: c.updatedAt.toISOString(),
+		owner: c.createdById ?? undefined,
+		hasScreenshot: c.caseImage !== null,
+	};
+}
 
 /**
  * Reads the non-deleted cases of one kind that the user created or has been
@@ -788,20 +852,16 @@ export async function listOwnAndDirectlySharedCases(
 			isDemo: true,
 			kind: true,
 			published: true,
+			...callerGrantsSelect(userId),
 		},
 		orderBy: { createdAt: "desc" },
 	});
 
 	return cases.map((c) => ({
-		id: c.id,
-		name: c.name,
-		description: c.description ?? undefined,
-		createdDate: c.createdAt.toISOString(),
-		updatedDate: c.updatedAt.toISOString(),
-		owner: c.createdById ?? undefined,
+		...baseCaseSummary(c),
 		isDemo: c.isDemo,
 		kind: c.kind,
-		permissions: c.createdById === userId ? "owner" : "view",
+		permissions: c.createdById === userId ? "owner" : levelFromGrants(c),
 		published: c.published,
 	}));
 }
@@ -897,19 +957,16 @@ export async function listSharedCases(
 				createdById: true,
 				kind: true,
 				published: true,
+				...callerGrantsSelect(userId),
 			},
 			orderBy: { createdAt: "desc" },
 		});
 
 		return {
 			data: cases.map((c) => ({
-				id: c.id,
-				name: c.name,
-				description: c.description ?? undefined,
-				createdDate: c.createdAt.toISOString(),
-				updatedDate: c.updatedAt.toISOString(),
-				owner: c.createdById ?? undefined,
+				...baseCaseSummary(c),
 				kind: c.kind,
+				permissions: levelFromGrants(c),
 				published: c.published,
 			})),
 		};

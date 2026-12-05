@@ -284,14 +284,19 @@ export async function createRichCase(
 		content: "An element comment",
 	});
 	await prisma.caseInformation.create({
-		data: { caseId: testCase.id, description: "About", authors: "Ada" },
+		data: {
+			caseId: testCase.id,
+			description: "About",
+			authors: "Ada",
+			sector: "Healthcare",
+		},
 	});
 	await prisma.caseInvite.create({
 		data: {
 			caseId: testCase.id,
 			email: "invitee@example.com",
 			permission: "VIEW",
-			inviteToken: randomUUID(),
+			inviteTokenHash: randomUUID(),
 			inviteExpiresAt: new Date(Date.now() + 86_400_000),
 			invitedById: ownerUser.id,
 		},

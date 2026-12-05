@@ -13,11 +13,13 @@ import { validateInput } from "@/lib/validation/input-validation";
 interface AssuranceCase {
 	createdDate?: string;
 	description?: string;
+	hasScreenshot?: boolean;
 	id: number | string;
 	isDemo?: boolean;
 	kind?: CaseKind;
 	name: string;
 	owner?: number | string;
+	permissions?: string;
 	published?: boolean;
 	updatedDate?: string;
 }

@@ -26,18 +26,12 @@ export type PatternSource = z.infer<typeof patternSourceSchema>;
 
 /**
  * The name and description of a case started from a pattern. They follow the
- * rules for creating any other case and must also be non-empty once trimmed:
- * the import takes them as given, so a blank value would name the new case
- * with nothing.
+ * rules for creating any other case, which trim the value and refuse a blank
+ * one: the import takes them as given, so a blank value would name the new
+ * case with nothing.
  */
-export const startedCaseNameSchema = newCaseNameSchema.refine(
-	(name) => name.length > 0,
-	"Case name is required"
-);
-export const startedCaseDescriptionSchema = newCaseDescriptionSchema.refine(
-	(description) => description.length > 0,
-	"Description is required"
-);
+export const startedCaseNameSchema = newCaseNameSchema;
+export const startedCaseDescriptionSchema = newCaseDescriptionSchema;
 
 /**
  * What is said to someone who gives a value to something that is not one of
@@ -83,14 +77,12 @@ export function protoKeyProblem(values: unknown): string | undefined {
 /**
  * Schema for starting a new case from a pattern.
  */
-export const createCaseFromPatternSchema = z
-	.strictObject({
-		source: patternSourceSchema,
-		name: startedCaseNameSchema,
-		description: startedCaseDescriptionSchema,
-		variableValues: variableValuesSchema.default({}),
-	})
-	.describe("Input schema for starting a new assurance case from a pattern");
+export const createCaseFromPatternSchema = z.strictObject({
+	source: patternSourceSchema,
+	name: startedCaseNameSchema,
+	description: startedCaseDescriptionSchema,
+	variableValues: variableValuesSchema.default({}),
+});
 
 export type CreateCaseFromPatternInput = z.input<
 	typeof createCaseFromPatternSchema

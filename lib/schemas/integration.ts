@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { SCOPES } from "@/lib/auth/scopes";
-import { optionalString, requiredString, uuidSchema } from "@/lib/schemas/base";
+import {
+	clearableString,
+	optionalString,
+	requiredString,
+	uuidSchema,
+} from "@/lib/schemas/base";
 
 /**
  * Zod schemas for the integration management API (ADR 0002 v2 §2.4, work
@@ -82,7 +87,7 @@ export type RegisterIntegrationFormInput = z.input<
 // lands and a caller needs the parsed shape by name.
 export const updateIntegrationSchema = z
 	.strictObject({
-		description: optionalString(1000),
+		description: clearableString(1000),
 		scopes: integrationScopesSchema.optional(),
 	})
 	.refine(
@@ -103,16 +108,18 @@ export const updateIntegrationSchema = z
  * asking for an already-dead token is always a mistake worth rejecting at
  * the boundary rather than silently honouring.
  */
-// No `z.infer` alias here — nothing currently consumes an issueTokenSchema
-// type outside the route's own `.safeParse` call. Add one back when an
-// expiry-picker UI lands and a caller needs the parsed shape by name.
+// No `z.infer` alias here — nothing consumes an issueTokenSchema type
+// outside the route's own `.safeParse` call.
 export const issueTokenSchema = z.strictObject({
 	expiresAt: z.coerce
 		.date()
 		.refine((date) => date.getTime() > Date.now(), {
 			message: "expiresAt must be in the future",
 		})
-		.optional(),
+		.optional()
+		.describe(
+			"When the token stops working: a date-time, or any other value a date can be built from; it must be in the future. Omit for a token that never expires"
+		),
 });
 
 // ============================================
@@ -176,12 +183,15 @@ export type IntegrationStatus = "ACTIVE" | "SUSPENDED" | "REVOKED";
  * the plaintext secret or hash, only what's needed to identify and manage it.
  * `revokedAt`/`expiresAt` are both nullable and independent: a token can be
  * expired but not revoked, or revoked before its expiry ever arrives.
+ * `replacedByTokenId` is the id of the token issued when this one was rotated,
+ * or null if it has not been rotated.
  */
 export interface IntegrationTokenSummary {
 	createdAt: string;
 	expiresAt: string | null;
 	id: string;
 	lastUsedAt: string | null;
+	replacedByTokenId: string | null;
 	revokedAt: string | null;
 	tokenPrefix: string;
 }

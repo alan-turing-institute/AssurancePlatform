@@ -12,6 +12,8 @@ import {
 	type OnNodesChange,
 } from "reactflow";
 import { create } from "zustand";
+import { clearEdgeHighlight } from "@/lib/case/edge-highlight";
+import { keepLiveSelection } from "@/lib/case/keep-live-selection";
 import { getLayoutedElements } from "@/lib/case/layout-helper";
 import { logger } from "@/lib/logger";
 import type {
@@ -41,6 +43,10 @@ interface Member {
 interface Store {
 	activeUsers: UserResponse[];
 	assuranceCase: AssuranceCaseResponse | null;
+	// Increases after each successful case-information write (save, feature
+	// image upload or removal). Those writes do not touch `assuranceCase`, so
+	// this gives the toolbar a plain value to re-run its change check on.
+	bumpCaseInformationVersion: () => void;
 	// Case information sheet state (ADR 0003 §1/§2 — the title-click sheet and
 	// the toolbar's "Case Information" button are two entry points onto the
 	// same component; both flip this one flag so the sheet lives in a single
@@ -53,6 +59,7 @@ interface Store {
 	// clears it after focusing, so it doesn't stick around for the next
 	// manual open.
 	caseInformationFocusField: string | null;
+	caseInformationVersion: number;
 	caseNotes: CommentResponse[];
 	commentsSheetNode: Node | null;
 	// Comments sheet state
@@ -198,15 +205,24 @@ const useStore = create<Store>((set, get) => ({
 		// this catch is a second line of defence so a regression there can't
 		// leave the canvas stuck with whatever was on screen mid-conversion.
 		const direction = get().layoutDirection;
+		// Callers may pass edges read back from React Flow, which carry the
+		// display-only selection highlight; the store keeps plain edges.
+		const plainEdges = clearEdgeHighlight(edges);
 		try {
 			const { nodes: layoutedNodes, edges: layoutedEdges } =
-				await getLayoutedElements(nodes, edges, { direction });
-			set({ nodes: layoutedNodes, edges: layoutedEdges });
+				await getLayoutedElements(nodes, plainEdges, { direction });
+			set((state) => ({
+				nodes: keepLiveSelection(layoutedNodes, state.nodes),
+				edges: layoutedEdges,
+			}));
 		} catch (error) {
 			logger.error("layoutNodes failed; keeping pre-layout positions", {
 				error,
 			});
-			set({ nodes, edges });
+			set((state) => ({
+				nodes: keepLiveSelection(nodes, state.nodes),
+				edges: plainEdges,
+			}));
 		}
 	},
 	triggerLayout: async () => {
@@ -216,7 +232,10 @@ const useStore = create<Store>((set, get) => ({
 		try {
 			const { nodes: layoutedNodes, edges: layoutedEdges } =
 				await getLayoutedElements(nodes, edges, { direction: layoutDirection });
-			set({ nodes: layoutedNodes, edges: layoutedEdges });
+			set((state) => ({
+				nodes: keepLiveSelection(layoutedNodes, state.nodes),
+				edges: layoutedEdges,
+			}));
 		} catch (error) {
 			logger.error("triggerLayout failed; keeping current positions", {
 				error,
@@ -277,6 +296,14 @@ const useStore = create<Store>((set, get) => ({
 	},
 	setCommentsSheetNode: (node: Node | null) => {
 		set({ commentsSheetNode: node });
+	},
+	// Count of successful case-information writes; the header's change check
+	// reads it because those writes do not replace `assuranceCase`.
+	caseInformationVersion: 0,
+	bumpCaseInformationVersion: () => {
+		set((state) => ({
+			caseInformationVersion: state.caseInformationVersion + 1,
+		}));
 	},
 	// Case information sheet state
 	caseDetailsOpen: false,

@@ -17,7 +17,7 @@ Next.js ships documentation matched to the installed version in `node_modules/ne
 |---|---|
 | Local | `http://localhost:3000` |
 | Staging | `https://staging-assuranceplatform.azurewebsites.net` |
-| Production | `https://assuranceplatform.azurewebsites.net` |
+| Production | `https://assuranceplatform.turing.ac.uk`; `https://assuranceplatform.azurewebsites.net` still answers API calls and health checks |
 
 - `app/`: pages, layouts and API routes; `actions/`: internal UI server actions.
 - `lib/schemas/`: Zod input schemas; `lib/services/`: business logic and database operations.
@@ -102,6 +102,10 @@ Database setup, seed and test infrastructure necessarily access the database dir
 
 API routes are the external integration surface; server actions are internal UI plumbing.
 Regenerate the OpenAPI documentation with `pnpm docs:generate` when changing documented routes.
+A new or changed route needs its success answers in `scripts/openapi/operations.ts`, because the generator cannot state them.
+A route that reads query parameters also needs an entry in `QUERY_PARAMETERS` in that file.
+A route that reads a request body needs an entry in `REQUEST_BODIES` in `scripts/openapi/request-bodies.ts`, built from the Zod schema the route validates with.
+`lib/__tests__/openapi-matches-routes.test.ts` fails when the description and the routes disagree.
 Routes under `/api/public/` and anything in the published OpenAPI spec are semi-contractual: changes need care and removals need a `CHANGELOG.md` entry.
 
 ## Database changes
@@ -154,6 +158,13 @@ Run the checks relevant to the change, and report the commands, the results and 
 TypeScript is strict: no `any`, no `@ts-ignore`, no unexplained casts in application code.
 `biome.json` carries narrower exceptions for test files.
 
+A source file may hold at most 500 lines, and a test file (`*.test.ts`, `*.test.tsx`, anything under `__tests__/`, and Playwright specs under `e2e/`) at most 1,500.
+Lines are counted as Biome's `noExcessiveLinesPerFile` counts them: blank lines, comment lines and most lines inside JSX or multi-line strings do not count, so `pnpm lint` is the measure.
+Files over the limit today carry their own cap in `biome.json`, set at their size.
+A file over the limit, or one that would grow past its cap, is split; a cap is never raised.
+When a capped file shrinks, lower its cap to the new size in the same change, and delete the cap once the file is within the limit.
+A cap moves with its file, at the same number, when the file is moved or renamed.
+
 Use `test:unit` and `test:integration` explicitly: plain `pnpm test` starts Vitest and does not mean all tiers.
 Services and routes need integration tests against real Postgres using the factories in `src/__tests__/utils/prisma-factories.ts`; never mock the Prisma client.
 Mock session authentication only at the boundary (`@/lib/auth/validate-session` in the existing route and action tests).
@@ -169,7 +180,9 @@ Test secured operations across owner, direct and team permissions, no permission
 Keep Playwright to the critical journeys: auth, case management, sharing, publishing.
 Presentational component tests are optional; snapshot tests are not the convention.
 Install the browser with `pnpm exec playwright install chromium`.
-Outside CI, `e2e/global-setup.ts` runs `prisma migrate reset --force` and reseeds, so point it only at a disposable database.
+Outside CI, `e2e/global-setup.ts` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running Playwright; it never reads `.env` for this.
+It refuses to reset unless that database's name ends `_test` or `_e2e`, or `E2E_ALLOW_RESET=1` is set for a disposable database with another name.
+For a disposable setup, start `postgres-test` (port 5433), create a database whose name ends `_e2e` in it, stop any server on port 3000 (or set `E2E_BASE_URL`), then run with `DATABASE_URL` set in the shell.
 Playwright starts `pnpm dev` locally or reuses a server on port 3000, so that server must use the intended test database too.
 Set `E2E_BASE_URL` to point the suite at a server that is already running; with it set, Playwright neither starts nor stops a server itself.
 Set `E2E_SKIP_DB_RESET=1` to skip global setup's reset and reseed.

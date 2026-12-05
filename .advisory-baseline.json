@@ -1,0 +1,101 @@
+[
+  {
+    "ghsa": "GHSA-ghv9-86vm-4v8m",
+    "package": "cross-spawn",
+    "severity": "critical",
+    "scope": "prod",
+    "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6). argon2 uses cross-env only in its install script (cross-env ZERO_AR_DATE=1 node-gyp-build), when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is command injection on Windows when spawning batch files, and the app is built and run on Linux. Development-only paths: semantic-release and its npm and git plugins through execa, and prisma-dbml-generator through @prisma/generator-helper. The fix is cross-spawn 7.1.0, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-ggr8-5vv4-36mx",
+    "package": "deepmerge-ts",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production path .>@prisma/client>prisma>@prisma/config>deepmerge-ts (7.1.5), bundled inside Prisma's own config package; the fix is deepmerge-ts 8.0.0, a major that cannot be applied without a Prisma release. Applicable only in the Prisma CLI, where it merges the project's own Prisma configuration; no request data reaches it",
+    "owner": "maintainers",
+    "expires": "2027-03-31"
+  },
+  {
+    "ghsa": "GHSA-8r5x-fm3f-whwj",
+    "package": "handlebars",
+    "severity": "critical",
+    "scope": "dev",
+    "reason": "development-only: .>@semantic-release/commit-analyzer>conventional-changelog-writer>handlebars (4.7.9), release tooling that renders the changelog from the repository's own commit messages; not reported by audit --prod and never part of the app or its image",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-p8wg-vrv2-v86f",
+    "package": "handlebars",
+    "severity": "critical",
+    "scope": "dev",
+    "reason": "development-only: .>@semantic-release/commit-analyzer>conventional-changelog-writer>handlebars (4.7.9), release tooling that renders the changelog from the repository's own commit messages; not reported by audit --prod and never part of the app or its image",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-xjj6-f33q-929c",
+    "package": "undici",
+    "severity": "high",
+    "scope": "dev",
+    "reason": "development-only: .>@semantic-release/github>undici (7.29.1), release tooling that calls the GitHub API; not reported by audit --prod, and the application loads 6.29.1",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-4w7w-5xrc-9h26",
+    "package": "undici",
+    "severity": "high",
+    "scope": "dev",
+    "reason": "development-only: .>@semantic-release/github>undici (7.29.1), release tooling that calls the GitHub API; not reported by audit --prod, and the application loads 6.29.1",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-2m5v-pch6-74hx",
+    "package": "undici",
+    "severity": "high",
+    "scope": "dev",
+    "reason": "development-only: .>@semantic-release/github>undici (7.29.1), release tooling that calls the GitHub API; not reported by audit --prod, and the application loads 6.29.1",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-qrxm-fqhp-jwvm",
+    "package": "undici",
+    "severity": "high",
+    "scope": "dev",
+    "reason": "development-only: .>@semantic-release/github>undici (7.29.1), release tooling that calls the GitHub API; not reported by audit --prod, and the application loads 6.29.1",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-hrxw-jjj6-2g2j",
+    "package": "dompurify",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production path .>@streamdown/mermaid>mermaid>dompurify (3.4.18); no development-only path. The flaw is a bypass of the SAFE_FOR_TEMPLATES option. Mermaid 11.17.2 never enables it: label text is sanitised with the dompurifyConfig the application passes, otherwise with { FORBID_TAGS: [\"style\"] }, and its other calls use the defaults or a fixed list of SVG tags and attributes; a diagram's own config directive cannot set dompurifyConfig. The application passes no dompurifyConfig and no mermaid options, and @streamdown/mermaid's defaults set none, so the bypass cannot occur. Mermaid is bundled into the browser code through the Case Assistant's markdown components, but replies and reasoning render with a plugin list that leaves it out, so diagrams there are shown as code and never drawn. The fix is dompurify 3.5.0, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-m6qr-m48x-3xhh",
+    "package": "cross-spawn",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6); no 6.x copy is installed. argon2 uses cross-env only in its install script, when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is argument injection on Windows through backslashes before a double quote, and the app is built and run on Linux. Development-only paths: semantic-release and its plugins through execa and env-ci, prisma-dbml-generator, and the Prisma CLI. The fix is cross-spawn 7.1.0, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-w3gc-668g-rf8f",
+    "package": "cross-spawn",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6); no 6.x copy is installed. argon2 uses cross-env only in its install script, when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is that on Windows the batch-file check can be bypassed when the command is not a plain program name or path, so an argument can run other commands, and the app is built and run on Linux. Development-only paths: semantic-release and its plugins through execa and env-ci, prisma-dbml-generator, and the Prisma CLI. The fix is cross-spawn 7.1.1, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
+  }
+]

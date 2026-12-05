@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	Accordion,
 	AccordionContent,
@@ -19,6 +20,7 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { useHelpModal } from "@/hooks/modal-hooks";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import {
 	CANVAS_OPTION_GUIDE,
 	ELEMENT_GUIDE,
@@ -91,9 +93,23 @@ function HelpGuideSection({ entries, title }: HelpGuideSectionProps) {
  * the same content under the name "Element Legend".
  */
 export const HelpModal = () => {
+	const returnFocus = useReturnFocus();
 	const helpModal = useHelpModal();
 	const { assuranceCase } = useStore();
 	const [query, setQuery] = useState("");
+	const pathname = usePathname();
+	const previousPathname = useRef(pathname);
+	const { onClose } = helpModal;
+
+	// The panel is mounted on every route, so a navigation that does not go
+	// through one of its own links (browser Back, a link elsewhere) would
+	// otherwise leave it open over the next page.
+	useEffect(() => {
+		if (previousPathname.current !== pathname) {
+			previousPathname.current = pathname;
+			onClose();
+		}
+	}, [pathname, onClose]);
 
 	const normalisedQuery = query.trim().toLowerCase();
 
@@ -129,6 +145,7 @@ export const HelpModal = () => {
 			<SheetContent
 				className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-xl"
 				data-testid="help-sheet"
+				{...returnFocus}
 			>
 				<SheetHeader>
 					<SheetTitle>Help</SheetTitle>
@@ -174,7 +191,9 @@ export const HelpModal = () => {
 						Restart the tour
 					</Button>
 					<Button asChild variant="ghost">
-						<Link href="/docs">Full documentation</Link>
+						<Link href="/docs" onClick={helpModal.onClose}>
+							Full documentation
+						</Link>
 					</Button>
 				</SheetFooter>
 			</SheetContent>

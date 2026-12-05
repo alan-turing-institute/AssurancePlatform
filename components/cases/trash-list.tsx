@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { formatShortDate } from "@/lib/date";
 import { logger } from "@/lib/logger";
 import type { CaseKind } from "@/lib/schemas/case-export";
@@ -40,10 +41,10 @@ interface TrashListProps {
 
 function getDaysRemainingColour(days: number): string {
 	if (days > 7) {
-		return "bg-success/10 text-success ring-success/20";
+		return "bg-success/10 text-success-foreground ring-success/20";
 	}
 	if (days > 3) {
-		return "bg-warning/10 text-warning ring-warning/20";
+		return "bg-warning/10 text-warning-foreground ring-warning/20";
 	}
 	return "bg-destructive/10 text-destructive ring-destructive/20";
 }
@@ -62,6 +63,7 @@ function DaysRemainingBadge({ days }: { days: number }) {
 }
 
 export function TrashList({ cases }: TrashListProps) {
+	const returnFocus = useReturnFocus();
 	const router = useRouter();
 	const [isRestoring, setIsRestoring] = useState<string | null>(null);
 	const [isPurging, setIsPurging] = useState<string | null>(null);
@@ -243,7 +245,7 @@ export function TrashList({ cases }: TrashListProps) {
 			</div>
 
 			<AlertDialog onOpenChange={setPurgeDialogOpen} open={purgeDialogOpen}>
-				<AlertDialogContent>
+				<AlertDialogContent {...returnFocus}>
 					<AlertDialogHeader>
 						<AlertDialogTitle>Permanently delete case?</AlertDialogTitle>
 						<AlertDialogDescription>

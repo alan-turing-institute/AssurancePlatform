@@ -33,9 +33,9 @@ export const requiredString = (
 ) =>
 	z
 		.string()
+		.trim()
 		.min(minLength, `${fieldName} is required`)
 		.max(maxLength, `${fieldName} must be less than ${maxLength} characters`)
-		.transform((v) => v.trim())
 		.describe(`Required ${fieldName} field`);
 
 /**
@@ -49,6 +49,21 @@ export const optionalString = (maxLength = 2000) =>
 		.transform((v) => (v?.trim() ? v.trim() : undefined))
 		.optional()
 		.describe("Optional string field");
+
+/**
+ * Optional trimmed string that can be emptied: absent means "leave as it is",
+ * while null, an empty string or only spaces clear the stored text (the result
+ * is null). For text such as an assumption or justification, where saving an
+ * empty field has to remove what was there.
+ */
+export const clearableString = (maxLength = 2000) =>
+	z
+		.string()
+		.max(maxLength, `Must be less than ${maxLength} characters`)
+		.nullable()
+		.transform((v) => v?.trim() || null)
+		.optional()
+		.describe("Optional string field; empty clears it");
 
 /**
  * Optional trimmed string where an exact empty string is a value, not "leave
@@ -96,9 +111,9 @@ export const usernameSchema = z
  */
 export const stringIdSchema = z
 	.string()
+	.trim()
 	.min(1, "ID is required")
 	.max(100, "ID must be less than 100 characters")
-	.transform((v) => v.trim())
 	.describe("Non-empty string identifier");
 
 /**
@@ -116,6 +131,29 @@ const URL_SCHEME_PREFIX = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//;
  * silently rewritten into "https://mailto:..." nonsense.
  */
 const URL_SCHEME_ONLY = /^[a-zA-Z][a-zA-Z\d+\-.]*:/;
+
+/**
+ * A host followed by a port ("example.com:8080/report", "localhost:3000"):
+ * letters, digits, dots and hyphens that are either "localhost" or hold a dot,
+ * then a colon, one to five digits, and the end of the text or "/", "?" or
+ * "#". Such a value looks like a scheme to URL_SCHEME_ONLY but is an address
+ * without one.
+ *
+ * The pattern captures the host with a single repeated class, which cannot
+ * match the colon, so there is one way to match and the time taken grows
+ * with the length of the text. The "localhost or holds a dot" rule is
+ * checked in code by startsWithHostAndPort.
+ */
+const URL_HOST_AND_PORT = /^([a-z\d.-]+):\d{1,5}(?:[/?#]|$)/i;
+
+function startsWithHostAndPort(value: string): boolean {
+	const match = URL_HOST_AND_PORT.exec(value);
+	const host = match?.[1];
+	if (host === undefined) {
+		return false;
+	}
+	return host.toLowerCase() === "localhost" || host.includes(".");
+}
 
 /**
  * Protocol allowlist applied to the final, normalised value. Only http(s)
@@ -136,7 +174,8 @@ const URL_ERROR_MESSAGE = "Enter a web address, such as example.com/report.pdf";
  * The normalised value (always carrying a scheme) is what gets stored, so
  * there is no silent divergence between what a user typed and what is
  * saved. A scheme that isn't followed by "//" (mailto:, javascript:,
- * data:, …) is rejected outright rather than mangled.
+ * data:, …) is rejected outright rather than mangled; a host followed by a
+ * port ("example.com:8080/report") is not a scheme and gets "https://".
  *
  * Import paths (DOIs, URNs, file paths) deliberately do NOT use this
  * schema — see element-validation.ts's BaseElementSchema `url` comment for
@@ -147,7 +186,9 @@ export const lenientUrlSchema = z
 	.string()
 	.trim()
 	.refine(
-		(v) => !(URL_SCHEME_ONLY.test(v) && !URL_SCHEME_PREFIX.test(v)),
+		(v) =>
+			startsWithHostAndPort(v) ||
+			!(URL_SCHEME_ONLY.test(v) && !URL_SCHEME_PREFIX.test(v)),
 		URL_ERROR_MESSAGE
 	)
 	.transform((v) => {
@@ -246,8 +287,7 @@ export const nullableUrlSchema = z
 export const positiveIntSchema = z
 	.number()
 	.int("Must be a whole number")
-	.positive("Must be a positive number")
-	.describe("Positive integer identifier");
+	.positive("Must be a positive number");
 
 /**
  * Coerce string to positive integer (for query params and FormData)

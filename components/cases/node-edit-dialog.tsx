@@ -46,6 +46,7 @@ import {
 	useContextNaming,
 } from "@/hooks/use-context-naming";
 import { useElementPanelSlot } from "@/hooks/use-element-panel-slot";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { useSelectDismissGuard } from "@/hooks/use-select-dismiss-guard";
 import {
 	ASSERTION_STATUS_LABELS,
@@ -57,6 +58,7 @@ import {
 	getNodeMutationErrorMessage,
 	updateAssuranceCaseNode,
 } from "@/lib/case";
+import { caseAccessAtLeast } from "@/lib/case/case-access";
 import {
 	parseContextEntries,
 	plainReferenceText,
@@ -117,6 +119,8 @@ export function getInitialAssertionStatus(
 	const value = nodeData?.assertionStatus;
 	return isAuthorAssertionStatusValue(value) ? value : "ASSERTED";
 }
+
+const NO_NODES: Node[] = [];
 
 /**
  * The name of the element a defeater challenges (ADR 0005 D2), for the
@@ -526,11 +530,16 @@ export default function NodeEditDialog({
 	open,
 	onOpenChange,
 }: NodeEditDialogProps) {
+	const returnFocus = useReturnFocus();
 	const [loading, setLoading] = useState(false);
 	const [newContextValue, setNewContextValue] = useState("");
 	const componentId = useId();
 	const [idCounter, setIdCounter] = useState(0);
-	const { assuranceCase, nodes: allNodes } = useStore();
+	const permissions = useStore((state) => state.assuranceCase?.permissions);
+	const caseKind = useStore((state) => state.assuranceCase?.kind);
+	const caseId = useStore((state) => state.assuranceCase?.id);
+	// Only the open dialog needs the node list (to name a challenged element).
+	const allNodes = useStore((state) => (open ? state.nodes : NO_NODES));
 	const panelSlot = useElementPanelSlot();
 	const { activeTab, setActiveTab, shownTabs, wideTab } = useActiveTab(
 		open,
@@ -543,20 +552,16 @@ export default function NodeEditDialog({
 		node.data?.defeatsElementId as string | null | undefined,
 		allNodes
 	);
-	// Fail-closed, positive rule: editable only when the case permission is
-	// explicitly "edit" or "manage". Any other value — "view", "comment",
-	// or unset/unknown while the case is still loading — renders read-only.
-	const readOnly = !(
-		assuranceCase?.permissions === "edit" ||
-		assuranceCase?.permissions === "manage"
-	);
+	// Editable only at edit access or above; anything else, including an
+	// unset value while the case is loading, renders read-only.
+	const readOnly = !caseAccessAtLeast(permissions, "edit");
 	const focusDescriptionOnOpen = focusesDescriptionOnOpen(
 		nodeType,
 		readOnly,
 		panelSlot.registrations.length > 0
 	);
 
-	const isPattern = assuranceCase?.kind === "PATTERN";
+	const isPattern = caseKind === "PATTERN";
 	const initialPlaceholder = getInitialPlaceholder(
 		node.data as Record<string, unknown>
 	);
@@ -753,11 +758,7 @@ export default function NodeEditDialog({
 		);
 
 		if (updated === true) {
-			const recorded = recordedStates(
-				assuranceCase?.kind,
-				beforeData,
-				updateItem
-			);
+			const recorded = recordedStates(caseKind, beforeData, updateItem);
 			recordUpdate(
 				node.data.id as number,
 				node.type || "unknown",
@@ -903,7 +904,7 @@ export default function NodeEditDialog({
 
 	const panelContext = {
 		canEdit: !readOnly,
-		caseId: assuranceCase?.id?.toString() ?? "",
+		caseId: caseId?.toString() ?? "",
 		elementId: String(node.data?.id ?? ""),
 		elementText: plainReferenceText(form.watch("description"), terms),
 		elementType: nodeType,
@@ -916,6 +917,7 @@ export default function NodeEditDialog({
 					"max-h-9/10 overflow-y-auto",
 					wideTab ? "sm:max-w-2xl" : "sm:max-w-lg"
 				)}
+				onCloseAutoFocus={returnFocus.onCloseAutoFocus}
 				// `onPointerDownOutside` is the path this fix targets: it's
 				// the click-through case where a click inside the dialog
 				// falls through to the Dialog's own overlay while the
@@ -931,6 +933,7 @@ export default function NodeEditDialog({
 					}
 				}}
 				onOpenAutoFocus={(event) => {
+					returnFocus.onOpenAutoFocus(event);
 					if (focusDescriptionOnOpen) {
 						event.preventDefault();
 					}
