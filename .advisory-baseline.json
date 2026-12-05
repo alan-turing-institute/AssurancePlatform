@@ -88,5 +88,14 @@
     "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6); no 6.x copy is installed. argon2 uses cross-env only in its install script, when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is argument injection on Windows through backslashes before a double quote, and the app is built and run on Linux. Development-only paths: semantic-release and its plugins through execa and env-ci, prisma-dbml-generator, and the Prisma CLI. The fix is cross-spawn 7.1.0, to be taken after the 0.10.0 release",
     "owner": "maintainers",
     "expires": "2027-01-31"
+  },
+  {
+    "ghsa": "GHSA-w3gc-668g-rf8f",
+    "package": "cross-spawn",
+    "severity": "high",
+    "scope": "prod",
+    "reason": "production paths .>argon2>cross-env>cross-spawn (7.0.6) and .>@prisma/client>prisma>@prisma/dev>foreground-child>cross-spawn (7.0.6); no 6.x copy is installed. argon2 uses cross-env only in its install script, when the package is installed; the prisma path sits inside the Prisma CLI. The flaw is that on Windows the batch-file check can be bypassed when the command is not a plain program name or path, so an argument can run other commands, and the app is built and run on Linux. Development-only paths: semantic-release and its plugins through execa and env-ci, prisma-dbml-generator, and the Prisma CLI. The fix is cross-spawn 7.1.1, to be taken after the 0.10.0 release",
+    "owner": "maintainers",
+    "expires": "2027-01-31"
   }
 ]
