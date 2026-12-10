@@ -82,8 +82,8 @@ describe("JsonViewPanel — full-screen toggle", () => {
 		// (SheetContent forwards it to DialogPrimitive.Content), not a
 		// competing listener of ours — Radix calls our callback as part of
 		// its own handling and checks event.defaultPrevented before closing,
-		// so there's no listener-ordering race to get wrong. The real Radix
-		// Dialog is unmocked above so this exercises that actual contract.
+		// so there's no listener-ordering race to get wrong. The unit tests
+		// run the real Radix Dialog, so this exercises that actual contract.
 		// jsdom's Radix + native-event plumbing still isn't a real browser,
 		// though — e2e/json-editor.spec.ts is what proves this in one.
 		await user.keyboard("{Escape}");

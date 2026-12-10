@@ -2,6 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { type DefinedTerm, termsInReach } from "@/lib/case/defined-terms";
+import {
+	findTooltip,
+	hoverPastTooltipDelay,
+} from "@/src/__tests__/utils/tooltip-hover";
 import ReferenceText from "../reference-text";
 import { plainDescription, previewParts } from "../reference-text-utils";
 
@@ -47,7 +51,7 @@ describe("a reference whose name, meaning or value holds markup", () => {
 		const word = container.querySelector("[data-reference-id]");
 		expect(word).not.toBeNull();
 		await user.hover(word as Element);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = await findTooltip();
 		expect(document.body.querySelector(MARKUP_SELECTOR)).toBeNull();
 		expect(tooltip).toHaveTextContent(IMG);
 		expect(tooltip).toHaveTextContent(SCRIPT);
@@ -99,11 +103,19 @@ describe("the highlighted word", () => {
 		}
 	});
 
+	it("opens a tooltip on an expanded card's word once the open delay has passed", async () => {
+		const { container } = render(
+			<ReferenceText terms={terms} text={text} withTooltips />
+		);
+		const word = container.querySelector("[data-reference-id]");
+		await hoverPastTooltipDelay(word as Element);
+		expect(screen.getByRole("tooltip")).toHaveTextContent("meaning");
+	});
+
 	it("gives a collapsed card's words no tooltip of their own", async () => {
-		const user = userEvent.setup();
 		const { container } = render(<ReferenceText terms={terms} text={text} />);
 		const word = container.querySelector("[data-reference-id]");
-		await user.hover(word as Element);
+		await hoverPastTooltipDelay(word as Element);
 		expect(document.body.textContent).not.toContain("meaning");
 		expect(document.body.textContent).not.toContain("value");
 		expect(document.querySelector('[role="tooltip"]')).toBeNull();
@@ -120,7 +132,7 @@ describe("the highlighted word", () => {
 			first.container.querySelectorAll("[data-reference-id]")
 		);
 		await user.hover(found as Element);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = await findTooltip();
 		expect(tooltip).toHaveTextContent("meaning");
 		expect(tooltip).toHaveTextContent("Value: value");
 		expect(tooltip).toHaveTextContent("Defined on");
@@ -133,7 +145,7 @@ describe("the highlighted word", () => {
 			second.container.querySelectorAll("[data-reference-id]")
 		);
 		await user.hover(missing as Element);
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+		expect(await findTooltip()).toHaveTextContent(
 			"No definition of 'gone' above this element"
 		);
 	});

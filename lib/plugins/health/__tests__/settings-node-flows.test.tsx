@@ -491,9 +491,10 @@ describe("stopping the use of accepted settings", () => {
 		});
 		expect(submit).toBeEnabled();
 
-		// The radio group's hidden native radios carry no name, so jsdom treats
-		// the unchecked one as a required group of its own and refuses the
-		// submit button's submission; Chromium submits the same markup.
+		// The radio group is marked `required`, which makes each of its hidden
+		// native radios required too; they carry no name, so jsdom treats the
+		// unchecked one as a required group of its own and refuses the submit
+		// button's submission. Chromium submits the same markup.
 		const { form } = submit as HTMLButtonElement;
 		if (!form) {
 			throw new Error("The submit button is not inside a form");

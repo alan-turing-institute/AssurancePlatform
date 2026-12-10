@@ -131,9 +131,10 @@ async function openStopDialog(user: ReturnType<typeof userEvent.setup>) {
 }
 
 /**
- * Submits the dialog's form. The radio group's hidden native radios carry no
- * name, so jsdom treats the unchecked one as a required group of its own and
- * refuses the submit button's submission; Chromium submits the same markup.
+ * Submits the dialog's form. The radio group is marked `required`, which
+ * makes each of its hidden native radios required too; they carry no name, so
+ * jsdom treats the unchecked one as a required group of its own and refuses
+ * the submit button's submission. Chromium submits the same markup.
  */
 function submitDialog(submit: HTMLElement) {
 	const { form } = submit as HTMLButtonElement;
@@ -187,6 +188,7 @@ describe("stopping the use of settings whose node is live", () => {
 		const submit = await openStopDialog(user);
 		await user.type(screen.getByLabelText("Reason"), "Check replaced");
 		await user.click(screen.getByRole("radio", { name: REMOVE }));
+		expect(submit).toBeEnabled();
 
 		submitDialog(submit);
 

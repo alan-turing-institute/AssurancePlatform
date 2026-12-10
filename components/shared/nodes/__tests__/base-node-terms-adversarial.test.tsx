@@ -2,6 +2,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { DefinedTerm } from "@/lib/case/defined-terms";
 import { renderWithReactFlow, screen } from "@/src/__tests__/utils/test-utils";
+import {
+	findTooltip,
+	hoverPastTooltipDelay,
+} from "@/src/__tests__/utils/tooltip-hover";
 import BaseNode from "../base-node";
 
 const ID_A = "aaaaaaaaaa";
@@ -25,7 +29,6 @@ function words(container: HTMLElement) {
 
 describe("a collapsed card with references", () => {
 	it("shows each reference as a highlighted word and adds no tooltip when the text is not cut short", async () => {
-		const user = userEvent.setup();
 		const { container } = renderWithReactFlow(
 			<BaseNode
 				description={SHORT}
@@ -37,13 +40,28 @@ describe("a collapsed card with references", () => {
 		expect(
 			words(container).map((word) => word.getAttribute("data-reference-state"))
 		).toEqual(["found", "not-found"]);
-		await user.hover(words(container)[0] as Element);
+		await hoverPastTooltipDelay(words(container)[0] as Element);
 		expect(document.body.textContent).not.toContain("the moving interval");
 		expect(container.textContent).not.toContain(ID_A);
 	});
 
+	it("opens the reference's own tooltip on the same hover once the card is expanded", async () => {
+		const { container } = renderWithReactFlow(
+			<BaseNode
+				description={SHORT}
+				initialExpanded
+				name="P1"
+				nodeType="property"
+				terms={TERMS}
+			/>
+		);
+		await hoverPastTooltipDelay(words(container)[0] as Element);
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			"the moving interval"
+		);
+	});
+
 	it("counts the words people see, not the stored characters, when it decides to cut the text", async () => {
-		const user = userEvent.setup();
 		// 170 visible characters + "window": 176 visible, but 186 as stored.
 		const description = `${"a".repeat(170)}{old#${ID_A}}`;
 		expect(description.length).toBeGreaterThan(180);
@@ -58,8 +76,26 @@ describe("a collapsed card with references", () => {
 		expect(container.textContent).not.toContain("...");
 		expect(words(container)).toHaveLength(1);
 		// Nothing is left out, so there is no tooltip repeating the text.
-		await user.hover(container.querySelector("p") as Element);
+		await hoverPastTooltipDelay(container.querySelector("p") as Element);
 		expect(document.querySelector('[role="tooltip"]')).toBeNull();
+	});
+
+	it("opens the card's tooltip on the same hover once one more visible character cuts the text", async () => {
+		// 175 visible characters + "window": 181 visible, one past the limit.
+		const description = `${"a".repeat(175)}{old#${ID_A}}`;
+		const { container } = renderWithReactFlow(
+			<BaseNode
+				description={description}
+				name="P1"
+				nodeType="property"
+				terms={TERMS}
+			/>
+		);
+		expect(container.textContent).toContain("...");
+		await hoverPastTooltipDelay(container.querySelector("p") as Element);
+		expect(screen.getByRole("tooltip")).toHaveTextContent(
+			`${"a".repeat(175)}{window}`
+		);
 	});
 
 	it("gives a visible reference no tooltip of its own on a card whose text is cut short", async () => {
@@ -77,9 +113,7 @@ describe("a collapsed card with references", () => {
 		expect(words(container)).toHaveLength(1);
 		await user.hover(words(container)[0] as Element);
 		// The one tooltip is the whole text in plain form; the term's meaning is not shown.
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"See the {window} first."
-		);
+		expect(await findTooltip()).toHaveTextContent("See the {window} first.");
 		expect(document.body.textContent).not.toContain("the moving interval");
 		expect(document.body.textContent).not.toContain("Value: 5 minutes");
 	});
@@ -99,7 +133,7 @@ describe("a collapsed card with references", () => {
 		expect(container.textContent).not.toContain("{");
 		expect(container.textContent).not.toContain("#");
 		await user.hover(container.querySelector("p") as Element);
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+		expect(await findTooltip()).toHaveTextContent(
 			`${"b".repeat(176)} {window} and then more words after it`
 		);
 		expect(document.body.textContent).not.toContain(ID_A);
@@ -131,7 +165,7 @@ describe("an expanded card with references", () => {
 			/>
 		);
 		await user.hover(words(container)[0] as Element);
-		const tooltip = await screen.findByRole("tooltip");
+		const tooltip = await findTooltip();
 		expect(tooltip).toHaveTextContent("the moving interval");
 		expect(tooltip).toHaveTextContent("Value: 5 minutes");
 		expect(tooltip).toHaveTextContent("Defined on G1");

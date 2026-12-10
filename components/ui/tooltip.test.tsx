@@ -23,7 +23,7 @@ const DISABLED_BUTTON_REGEX = /disabled button/i;
 describe("Tooltip", () => {
 	it("should render trigger element", () => {
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent>
@@ -41,7 +41,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent>
@@ -69,7 +69,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent>
@@ -94,7 +94,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent
@@ -123,7 +123,7 @@ describe("Tooltip", () => {
 		const handleClick = vi.fn();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<button onClick={handleClick} type="button">
@@ -154,7 +154,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent sideOffset={10}>
@@ -176,7 +176,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent data-testid="tooltip-box">
@@ -210,7 +210,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<button disabled type="button">
@@ -253,7 +253,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent side="bottom">
@@ -275,7 +275,7 @@ describe("Tooltip", () => {
 		const user = userEvent.setup();
 
 		renderWithoutProviders(
-			<TooltipProvider>
+			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
 					<TooltipContent align="start">
