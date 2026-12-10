@@ -4,8 +4,9 @@
  * advisory that is not in .advisory-baseline.json, or when a baseline entry
  * has expired. It audits twice, once for everything and once with --prod, so
  * a "dev" entry cannot accept the same advisory when it reaches production.
- * `bun audit --prod` skips a package that only a devDependency or an optional
- * peer dependency brings in.
+ * Bun's production audit follows a package's dependencies but not an optional
+ * peer that only a development dependency satisfies, so a package reached that
+ * way counts as development.
  *
  * Usage:
  *   bun x --no-install tsx scripts/check-advisories.ts [--baseline <file>]
