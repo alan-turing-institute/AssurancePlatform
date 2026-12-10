@@ -11,33 +11,33 @@ The repository's contribution flow is feature branch to `staging`, then `staging
 
 Read the [code style guide](/docs/technical-guide/contributing/code-style) and the relevant architecture page. Keep a pull request focused on one change. Add or update tests for behaviour that can be verified, and update documentation when the user or developer contract changes. For an interface change, include a screenshot or recording that shows the result and any relevant states.
 
-`pnpm install` activates the repository's `.githooks/pre-push` through the `prepare` script. On every push, that hook regenerates the Prisma client, then runs `pnpm lint` and `pnpm typecheck`; a push that only deletes branches skips them. The separate `.pre-commit-config.yaml` is available for on-demand checks and pre-commit.ci. As `CONTRIBUTING.md` explains, the configured Git hooks path prevents `pre-commit install` from installing the pre-commit hook in the usual way. Run them on demand with `uv tool run pre-commit run --all-files` instead of assuming they are installed for every local commit.
+`bun install` activates the repository's `.githooks/pre-push` through the `prepare` script. On every push, that hook regenerates the Prisma client, then runs `bun run lint` and `bun run typecheck`; a push that only deletes branches skips them. The separate `.pre-commit-config.yaml` is available for on-demand checks and pre-commit.ci. As `CONTRIBUTING.md` explains, the configured Git hooks path prevents `pre-commit install` from installing the pre-commit hook in the usual way. Run them on demand with `uv tool run pre-commit run --all-files` instead of assuming they are installed for every local commit.
 
 ## Run checks
 
 Choose the package scripts that match your change:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test:unit
-pnpm test:integration
+bun run lint
+bun run typecheck
+bun run test:unit
+bun run test:integration
 ```
 
 Integration tests use a dedicated PostgreSQL test database.
 
 <Callout type="warn">
-Outside CI, `pnpm test:e2e` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running the command; it does not read the `.env` file for this.
+Outside CI, `bun run test:e2e` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running the command; it does not read the `.env` file for this.
 It refuses to reset unless that database's name ends `_test` or `_e2e`, or `E2E_ALLOW_RESET=1` is set.
 To run it, start the `postgres-test` service (port 5433), create a database whose name ends `_e2e` in it, stop any server on port 3000 (or set `E2E_BASE_URL`), and set `DATABASE_URL` to that database in the shell.
 </Callout>
 
-A pull request's `Build` workflow validates code, runs tests for code-relevant changes and performs the structural-quality audit. The image build runs on push or manual dispatch. On a pull request, the security audit step fails validation when `pnpm audit` reports a high or critical advisory that is not in `.advisory-baseline.json`. See the [pipeline overview](/docs/technical-guide/ci-cd-pipeline/pipeline-overview) for the workflow conditions.
+A pull request's `Build` workflow validates code, runs tests for code-relevant changes and performs the structural-quality audit. The image build runs on push or manual dispatch. On a pull request, the security audit step fails validation when `bun audit` reports a high or critical advisory that is not in `.advisory-baseline.json`. See the [pipeline overview](/docs/technical-guide/ci-cd-pipeline/pipeline-overview) for the workflow conditions.
 
 ## Write the commit and request review
 
 Use a lowercase conventional commit type, such as `feat`, `fix`, `docs` or `test`. An optional scope can follow the values described in `.commitlintrc.json`; no hook or CI step enforces this convention. For example, `fix(auth): reject expired token` describes a fix in the authentication area. The configuration describes a 50-character subject limit. `Fix:` and `Feature:` are not the format defined by this repository.
 
-For a change to a documented API route, run `pnpm docs:generate` and include the regenerated `public/openapi.json`; CI checks for drift.
+For a change to a documented API route, run `bun run docs:generate` and include the regenerated `public/openapi.json`; CI checks for drift.
 
 Open the pull request against `staging`. In its description, state what changed and why, include the checks you ran, and call out any migration, deployment or documentation effect. Respond to review comments with a new commit or an explanation of the relevant code. Maintainers decide when to merge and when to promote `staging` to `main`; releases from `main` are automated by semantic-release.

@@ -22,7 +22,7 @@ Start the test container first if it is not running: `docker compose -f docker-c
 ## 2. Check the changed pages
 
 ```bash
-SEED_USER_PASSWORD=<printed password> pnpm exec tsx scripts/check-pages.ts --base-url <url> <path> [<path> ...]
+SEED_USER_PASSWORD=<printed password> bun run tsx scripts/check-pages.ts --base-url <url> <path> [<path> ...]
 ```
 
 List every page the change can affect, not only the one you edited.
@@ -42,7 +42,7 @@ The server's database also holds one trashed case with an archived Discover copy
 If a change deliberately alters a page's accessibility or layout, regenerate the file from a fresh server with:
 
 ```bash
-SEED_USER_PASSWORD=<printed password> DATABASE_URL=postgresql://tea_user:tea_password@localhost:5433/<printed db> pnpm exec tsx scripts/check-pages.ts --base-url <url> --all --write-baseline /docs/platform-guide/building-a-case /docs/technical-guide/ci-cd-pipeline/changelog /docs/curriculum/tea-trainee/01-first-sip/exploration
+SEED_USER_PASSWORD=<printed password> DATABASE_URL=postgresql://tea_user:tea_password@localhost:5433/<printed db> bun run tsx scripts/check-pages.ts --base-url <url> --all --write-baseline /docs/platform-guide/building-a-case /docs/technical-guide/ci-cd-pipeline/changelog /docs/curriculum/tea-trainee/01-first-sip/exploration
 ```
 
 and include the diff in the change.
@@ -54,7 +54,7 @@ A page is written to its own exact-path entry only when the file already has one
 
 The page check shows a page loads cleanly; it does not show the change works.
 Write a short Playwright script that performs the change's proof steps against the same server: the click, the saved value, the new text.
-Put it in `.tmp/` inside the repository, which is gitignored, and run it with `pnpm exec tsx .tmp/<name>.ts` so it can import `@playwright/test`.
+Put it in `.tmp/` inside the repository, which is gitignored, and run it with `bun run tsx .tmp/<name>.ts` so it can import `@playwright/test`.
 A script outside the repository cannot resolve Playwright.
 Attach `page.on("pageerror")` and fail on any error.
 Scope locators to the element first (a dialog, a canvas node, a section), then query by role with an exact name.

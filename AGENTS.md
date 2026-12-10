@@ -10,7 +10,7 @@ TEA helps multi-stakeholder teams build, share and publish graphical assurance c
 The application and its Fumadocs documentation share one Next.js App Router project.
 The stack is Next.js 16, React 19, TypeScript, PostgreSQL, Prisma 7, NextAuth 4, Tailwind 4, React Flow and Zustand.
 The Django backend was removed in December 2025; everything is TypeScript.
-Use `package.json` and `pnpm-lock.yaml` for exact dependency versions.
+Use `package.json` and `bun.lock` for exact dependency versions.
 Next.js ships documentation matched to the installed version in `node_modules/next/dist/docs/`; read the relevant guide before using an API you are not sure of.
 
 | Environment | URL |
@@ -30,13 +30,16 @@ Next.js ships documentation matched to the installed version in `node_modules/ne
 - `prisma/`: schema, reviewed migrations and the development seed; `src/generated/prisma/`: generated client, untracked, never edit by hand.
 - `content/`: MDX documentation and curriculum; `docs/`: the database DBML and accepted-limitations specs (design records live outside the repo).
 - `src/__tests__/integration/`: database and API tests; colocated `*.test.ts(x)`: unit and component tests; `e2e/`: Playwright journeys.
-- `lint-rules/`: GritQL rules for Biome; `patches/`: pnpm patches applied at install.
+- `lint-rules/`: GritQL rules for Biome; `patches/`: package patches applied at install.
 
 The `@/` import alias points to the repository root, not `src/`.
 
 ## Install and run
 
-Use pnpm, pinned by `packageManager` in `package.json`.
+Use Bun to install packages and run scripts, pinned by `packageManager` in `package.json`.
+Bun installs with the isolated layout (`bunfig.toml`), so a package can import only what it declares.
+Node runs the tests, the build and the app: run scripts with `bun run <script>` and installed tools with `bun run <tool>`, and never pass `--bun`.
+`bun test` starts Bun's own test runner, not Vitest; use `bun run test:unit` or `bun run test:integration`.
 Build, test and Docker use Node 20; the release and structural-quality jobs use Node 22.
 Use Node 20 to reproduce the build and test environment.
 Run commands from the repository root.
@@ -49,27 +52,26 @@ Never print credentials, and never commit local environment files.
 
 Host development against Docker Postgres:
 
-    corepack enable pnpm
-    pnpm install --frozen-lockfile
+    bun install --frozen-lockfile
     docker compose -f docker-compose.local.yml up -d postgres
-    pnpm exec prisma generate
-    pnpm exec prisma migrate deploy
-    pnpm dev
+    bun run prisma generate
+    bun run prisma migrate deploy
+    bun run dev
 
 The app is at `http://localhost:3000`; the dev database is exposed on port 5432.
-With `SEED_USER_PASSWORD` provisioned, seed via `pnpm exec tsx prisma/seed/dev-seed.ts`.
+With `SEED_USER_PASSWORD` provisioned, seed via `bun run tsx prisma/seed/dev-seed.ts`.
 Seed users are `chris`, `alice`, `bob` and `charlie`; alice and bob share Test Team, charlie is an external viewer.
 To see the first-visit tours locally, register a new user, or run `UPDATE users SET completed_tours = '{}' WHERE username = 'chris'` on the dev database and reload.
 Seed users have every tour marked complete, because the end-to-end tests depend on it.
 For LAN review, `next dev` blocks cross-origin HMR and static-chunk requests by default; set `NEXT_DEV_ALLOWED_ORIGINS` (comma-separated hosts, no protocol) to the reviewer's address before starting the server.
 
 The full local stack starts with `docker compose -f docker-compose.local.yml up -d --build`.
-Its app command applies migrations, seeds, and starts in production mode; use host `pnpm dev` for hot reload.
+Its app command applies migrations, seeds, and starts in production mode; use host `bun run dev` for hot reload.
 The image bakes source and dependencies in at build time, so `--build` alone picks up changes.
 Never use `docker compose down -v`: it destroys the dev database volume.
 
-`pnpm build` creates a standalone Next.js build.
-`pnpm start` runs `node server.js` and assumes the packaged standalone layout; it is not a repository-root preview command.
+`bun run build` creates a standalone Next.js build.
+`bun run start` runs `node server.js` and assumes the packaged standalone layout; it is not a repository-root preview command.
 CI starts `node .next/standalone/server.js` after copying `public/` and `.next/static/` into the standalone tree; Docker packages the same layout.
 
 ## Server architecture and permissions
@@ -101,7 +103,7 @@ Database setup, seed and test infrastructure necessarily access the database dir
   Teams have roles (ADMIN, MEMBER); cases have permission levels (VIEW, COMMENT, EDIT, ADMIN).
 
 API routes are the external integration surface; server actions are internal UI plumbing.
-Regenerate the OpenAPI documentation with `pnpm docs:generate` when changing documented routes.
+Regenerate the OpenAPI documentation with `bun run docs:generate` when changing documented routes.
 A new or changed route needs its success answers in `scripts/openapi/operations.ts`, because the generator cannot state them.
 A route that reads query parameters also needs an entry in `QUERY_PARAMETERS` in that file.
 A route that reads a request body needs an entry in `REQUEST_BODIES` in `scripts/openapi/request-bodies.ts`, built from the Zod schema the route validates with.
@@ -111,7 +113,7 @@ Routes under `/api/public/` and anything in the published OpenAPI spec are semi-
 ## Database changes
 
 Create reviewed migrations manually: edit `prisma/schema.prisma`, then add `prisma/migrations/<timestamp>_description/migration.sql`.
-Apply migrations with `pnpm exec prisma migrate deploy`; regenerate the client with `pnpm exec prisma generate`.
+Apply migrations with `bun run prisma migrate deploy`; regenerate the client with `bun run prisma generate`.
 Do not use `prisma migrate dev`, `prisma db push` or `prisma db execute`; CI and Azure apply committed migration files only.
 The Prisma CLI needs `DATABASE_URL` set, including for `generate`.
 "Unknown argument" errors after a schema change mean the client needs regenerating.
@@ -128,7 +130,7 @@ Keep secrets out of log entries.
 
 ## Client, plugins and documentation
 
-- Extend the shadcn primitives in `components/ui/`; add new ones with `pnpm dlx shadcn@latest add <component>`.
+- Extend the shadcn primitives in `components/ui/`; add new ones with `bunx shadcn@latest add <component>`.
 - Tailwind 4 theme tokens live in `app/globals.css`; there is no Tailwind config file.
   Use semantic colours such as `bg-background` and `text-foreground`; dark mode is class-based via next-themes.
 - Merge classes with `cn()` from `@/lib/utils`, with the caller's `className` last.
@@ -148,28 +150,28 @@ Keep secrets out of log entries.
 
 Run the checks relevant to the change, and report the commands, the results and anything not run:
 
-    pnpm lint
-    pnpm typecheck
-    pnpm test:unit
-    pnpm test:integration
-    pnpm test:e2e
+    bun run lint
+    bun run typecheck
+    bun run test:unit
+    bun run test:integration
+    bun run test:e2e
 
-`pnpm format` applies Ultracite (Biome) fixes; review its diff.
+`bun run format` applies Ultracite (Biome) fixes; review its diff.
 TypeScript is strict: no `any`, no `@ts-ignore`, no unexplained casts in application code.
 `biome.json` carries narrower exceptions for test files.
 
 A source file may hold at most 500 lines, and a test file (`*.test.ts`, `*.test.tsx`, anything under `__tests__/`, and Playwright specs under `e2e/`) at most 1,500.
-Lines are counted as Biome's `noExcessiveLinesPerFile` counts them: blank lines, comment lines and most lines inside JSX or multi-line strings do not count, so `pnpm lint` is the measure.
+Lines are counted as Biome's `noExcessiveLinesPerFile` counts them: blank lines, comment lines and most lines inside JSX or multi-line strings do not count, so `bun run lint` is the measure.
 Files over the limit today carry their own cap in `biome.json`, set at their size.
 A file over the limit, or one that would grow past its cap, is split; a cap is never raised.
 When a capped file shrinks, lower its cap to the new size in the same change, and delete the cap once the file is within the limit.
 A cap moves with its file, at the same number, when the file is moved or renamed.
 
-Use `test:unit` and `test:integration` explicitly: plain `pnpm test` starts Vitest and does not mean all tiers.
+Use `test:unit` and `test:integration` explicitly: plain `bun run test` starts Vitest and does not mean all tiers.
 Services and routes need integration tests against real Postgres using the factories in `src/__tests__/utils/prisma-factories.ts`; never mock the Prisma client.
 Mock session authentication only at the boundary (`@/lib/auth/validate-session` in the existing route and action tests).
 
-`pnpm test:integration` needs its own Postgres, separate from dev's.
+`bun run test:integration` needs its own Postgres, separate from dev's.
 `docker-compose.local.yml` runs two: `postgres` (dev, port 5432, durable) and `postgres-test` (port 5433, `fsync=off`, tmpfs-backed, disposable).
 Start it with `docker compose -f docker-compose.local.yml up -d postgres-test`; nothing else starts it.
 The harness clones a migrated template into per-worker `tea_test_p<pid>_w<n>` databases, truncates application tables after each test and drops the worker databases at teardown.
@@ -179,16 +181,16 @@ Do not run two integration suites against the same Postgres instance.
 Test secured operations across owner, direct and team permissions, no permission, unauthenticated and missing-resource cases.
 Keep Playwright to the critical journeys: auth, case management, sharing, publishing.
 Presentational component tests are optional; snapshot tests are not the convention.
-Install the browser with `pnpm exec playwright install chromium`.
+Install the browser with `bun run playwright install chromium`.
 Outside CI, `e2e/global-setup.ts` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running Playwright; it never reads `.env` for this.
 It refuses to reset unless that database's name ends `_test` or `_e2e`, or `E2E_ALLOW_RESET=1` is set for a disposable database with another name.
 For a disposable setup, start `postgres-test` (port 5433), create a database whose name ends `_e2e` in it, stop any server on port 3000 (or set `E2E_BASE_URL`), then run with `DATABASE_URL` set in the shell.
-Playwright starts `pnpm dev` locally or reuses a server on port 3000, so that server must use the intended test database too.
+Playwright starts `bun run dev` locally or reuses a server on port 3000, so that server must use the intended test database too.
 Set `E2E_BASE_URL` to point the suite at a server that is already running; with it set, Playwright neither starts nor stops a server itself.
 Set `E2E_SKIP_DB_RESET=1` to skip global setup's reset and reseed.
 The two switches are independent: setting `E2E_BASE_URL` alone does not stop the reset, because global setup still resets whatever `DATABASE_URL` points at in the shell running Playwright.
 The test runner's own process also needs `DATABASE_URL` set to the target server's database, because some specs query the database directly.
-For example: `DATABASE_URL=<test-db-url> E2E_BASE_URL=http://localhost:<port> E2E_SKIP_DB_RESET=1 SEED_USER_PASSWORD=<seed-password> pnpm test:e2e`.
+For example: `DATABASE_URL=<test-db-url> E2E_BASE_URL=http://localhost:<port> E2E_SKIP_DB_RESET=1 SEED_USER_PASSWORD=<seed-password> bun run test:e2e`.
 
 Structural quality is checked by fallow in CI's `structural-quality` job, against the per-analysis baselines (`.fallow-baseline.*.json`); findings introduced by the change fail the job.
 
@@ -199,7 +201,7 @@ Use Conventional Commit subjects such as `feat: ...` or `fix: ...`; semantic-rel
 Do not add AI attribution to commits or PRs.
 Keep changes scoped; delete verified-dead code rather than deprecating it, and do not perform incidental cleanups.
 
-`pnpm install` arms the hooks in `.githooks/` by setting `core.hooksPath`.
+`bun install` arms the hooks in `.githooks/` by setting `core.hooksPath`.
 The pre-push hook regenerates the Prisma client, then runs lint and typecheck, on every push; CI remains authoritative and also runs the tests.
 `.pre-commit-config.yaml` is for manual runs and pre-commit.ci; `pre-commit install` refuses to install while `core.hooksPath` is set.
 
