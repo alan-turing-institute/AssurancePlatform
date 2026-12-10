@@ -98,7 +98,11 @@ const NotesEditForm = ({ note, setEdit }: NotesEditFormProps) => {
 					)}
 				/>
 				<div className="flex items-center justify-end gap-2">
-					<Button onClick={() => setEdit(false)} variant={"ghost"}>
+					<Button
+						onClick={() => setEdit(false)}
+						type="button"
+						variant={"ghost"}
+					>
 						Cancel
 					</Button>
 					<Button disabled={loading} type="submit">

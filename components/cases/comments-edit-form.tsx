@@ -136,6 +136,7 @@ const CommentsEditForm = ({ comment, setEdit }: CommentsEditFormProps) => {
 					<Button
 						className={"hover:bg-primary/20"}
 						onClick={() => setEdit(false)}
+						type="button"
 						variant={"ghost"}
 					>
 						Cancel

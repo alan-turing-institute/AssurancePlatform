@@ -269,6 +269,7 @@ describe("FeedbackForm", () => {
 				name: CANCEL_BUTTON_REGEX,
 			});
 			expect(cancelButton).toHaveTextContent("Cancel");
+			expect(cancelButton).toHaveAttribute("type", "button");
 
 			// Check for icon presence
 			const icon = cancelButton.querySelector("svg");
