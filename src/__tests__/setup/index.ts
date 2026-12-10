@@ -6,7 +6,7 @@
  * - msw: Mock Service Worker lifecycle
  * - framework-mocks: Next.js, next-auth, next-themes, toast, modal hooks
  * - dom-polyfills: Browser API polyfills missing from jsdom
- * - component-mocks: ReactFlow and Radix UI component mocks
+ * - component-mocks: ReactFlow mock
  */
 import "./jest-dom";
 import "./msw";

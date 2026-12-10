@@ -124,35 +124,3 @@ vi.mock("reactflow", () => {
 		},
 	};
 });
-
-// ============================================
-// Radix UI mocks
-// ============================================
-
-vi.mock("@radix-ui/react-menu", async () => {
-	const mocks = await import("../mocks/radix-ui-mocks");
-	return {
-		Root: mocks.MockMenuRoot,
-		Trigger: mocks.MockMenuTrigger,
-		Portal: mocks.MockMenuPortal,
-		Content: mocks.MockMenuContent,
-		Item: mocks.MockMenuItem,
-		Separator: mocks.MockMenuSeparator,
-		Label: mocks.MockMenuLabel,
-		Group: mocks.MockMenuGroup,
-		Sub: mocks.MockMenuSub,
-		SubTrigger: mocks.MockMenuSubTrigger,
-		SubContent: mocks.MockMenuSubContent,
-		Menu: mocks.MockMenuRoot,
-		MenuTrigger: mocks.MockMenuTrigger,
-		MenuPortal: mocks.MockMenuPortal,
-		MenuContent: mocks.MockMenuContent,
-		MenuItem: mocks.MockMenuItem,
-		MenuSeparator: mocks.MockMenuSeparator,
-		MenuLabel: mocks.MockMenuLabel,
-		MenuGroup: mocks.MockMenuGroup,
-		MenuSub: mocks.MockMenuSub,
-		MenuSubTrigger: mocks.MockMenuSubTrigger,
-		MenuSubContent: mocks.MockMenuSubContent,
-	};
-});

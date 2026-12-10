@@ -79,7 +79,7 @@ Unit test setup is decomposed into focused modules under `src/__tests__/setup/`:
 | `msw.ts` | Mock Service Worker lifecycle |
 | `framework-mocks.tsx` | Next.js, next-auth, next-themes, toast, modal hooks |
 | `dom-polyfills.ts` | Browser API polyfills missing from jsdom |
-| `component-mocks.tsx` | ReactFlow and Radix UI component mocks |
+| `component-mocks.tsx` | ReactFlow mock |
 | `index.ts` | Barrel that imports all modules (vitest setupFiles entry) |
 
 ## Further Reading
