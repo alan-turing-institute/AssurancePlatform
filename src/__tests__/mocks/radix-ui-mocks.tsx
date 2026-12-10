@@ -25,14 +25,6 @@ interface MockRootProps {
 	open?: boolean;
 }
 
-interface MockValueRootProps {
-	children?: ReactNode;
-	defaultValue?: string;
-	onValueChange?: (value: string) => void;
-	value?: string;
-	[key: string]: unknown;
-}
-
 interface MockSelectItemProps {
 	children?: ReactNode;
 	disabled?: boolean;
@@ -435,108 +427,6 @@ export const MockPopoverClose = MockDialogClose;
 export const MockPopoverAnchor = ({ children }: { children: ReactNode }) => (
 	<>{children}</>
 );
-
-// RadioGroup Mock with state management
-interface RadioGroupContextValue {
-	setValue: (value: string) => void;
-	value: string;
-}
-
-const RadioGroupContext = React.createContext<RadioGroupContextValue | null>(
-	null
-);
-
-export const MockRadioGroupRoot = ({
-	children,
-	defaultValue,
-	value: controlledValue,
-	onValueChange,
-	...props
-}: MockValueRootProps) => {
-	// For controlled component, use controlledValue directly
-	// For uncontrolled, use internal state
-	const [internalValue, setInternalValue] = useState(defaultValue ?? "");
-	const isControlled = controlledValue !== undefined;
-	const currentValue = isControlled ? controlledValue : internalValue;
-
-	const handleValueChange = (newValue: string) => {
-		if (!isControlled) {
-			setInternalValue(newValue);
-		}
-		// Always call onValueChange if provided
-		onValueChange?.(newValue);
-	};
-
-	return (
-		<RadioGroupContext.Provider
-			value={{ value: currentValue, setValue: handleValueChange }}
-		>
-			<div
-				aria-required={props.required as boolean | undefined}
-				role="radiogroup"
-				{...props}
-			>
-				{children}
-			</div>
-		</RadioGroupContext.Provider>
-	);
-};
-
-interface RadioGroupItemProps {
-	children?: ReactNode;
-	disabled?: boolean;
-	value: string;
-	[key: string]: unknown;
-}
-
-export const MockRadioGroupItem = ({
-	children,
-	value: itemValue,
-	disabled,
-	...props
-}: RadioGroupItemProps) => {
-	const context = React.useContext(RadioGroupContext);
-
-	if (!context) {
-		throw new Error("RadioGroupItem must be used within a RadioGroup");
-	}
-
-	const isChecked = context.value === itemValue;
-
-	const handleClick = (e: React.MouseEvent) => {
-		e.stopPropagation();
-		if (!disabled) {
-			// Call setValue which will trigger onValueChange in the parent
-			context.setValue(itemValue);
-		}
-	};
-
-	// Render to match Radix UI's actual behavior — use input[type=radio] for correct semantics
-	return (
-		<input
-			aria-checked={isChecked}
-			checked={isChecked}
-			data-state={isChecked ? "checked" : "unchecked"}
-			data-value={itemValue}
-			disabled={disabled}
-			onChange={() => {
-				// onChange required for controlled input; logic handled in onClick
-			}}
-			onClick={handleClick}
-			onMouseDown={(e) => e.preventDefault()}
-			type="radio"
-			value={itemValue}
-			{...props}
-		/>
-	);
-};
-
-// Add the Indicator mock
-export const MockRadioGroupIndicator = ({
-	children,
-}: {
-	children: React.ReactNode;
-}) => <>{children}</>;
 
 // DropdownMenu Mock with state management
 interface DropdownMenuContextValue {

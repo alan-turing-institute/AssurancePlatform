@@ -176,18 +176,6 @@ vi.mock("@radix-ui/react-popover", async () => {
 	};
 });
 
-vi.mock("@radix-ui/react-radio-group", async () => {
-	const mocks = await import("../mocks/radix-ui-mocks");
-	return {
-		Root: mocks.MockRadioGroupRoot,
-		Item: mocks.MockRadioGroupItem,
-		Indicator: mocks.MockRadioGroupIndicator,
-		RadioGroup: mocks.MockRadioGroupRoot,
-		RadioGroupItem: mocks.MockRadioGroupItem,
-		RadioGroupIndicator: mocks.MockRadioGroupIndicator,
-	};
-});
-
 vi.mock("@radix-ui/react-select", async () => {
 	const mocks = await import("../mocks/radix-ui-mocks");
 	return {
