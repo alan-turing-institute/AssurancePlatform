@@ -129,42 +129,6 @@ vi.mock("reactflow", () => {
 // Radix UI mocks
 // ============================================
 
-vi.mock("@radix-ui/react-dropdown-menu", async () => {
-	const mocks = await import("../mocks/radix-ui-mocks");
-	return {
-		Root: mocks.MockDropdownMenuRoot,
-		Trigger: mocks.MockDropdownMenuTrigger,
-		Portal: mocks.MockDropdownMenuPortal,
-		Content: mocks.MockDropdownMenuContent,
-		Item: mocks.MockDropdownMenuItem,
-		Separator: mocks.MockDropdownMenuSeparator,
-		Label: mocks.MockDropdownMenuLabel,
-		Group: mocks.MockDropdownMenuGroup,
-		Sub: mocks.MockDropdownMenuSub,
-		SubTrigger: mocks.MockDropdownMenuSubTrigger,
-		SubContent: mocks.MockDropdownMenuSubContent,
-		RadioGroup: mocks.MockDropdownMenuRadioGroup,
-		RadioItem: mocks.MockDropdownMenuRadioItem,
-		CheckboxItem: mocks.MockDropdownMenuCheckboxItem,
-		ItemIndicator: mocks.MockDropdownMenuItemIndicator,
-		DropdownMenu: mocks.MockDropdownMenuRoot,
-		DropdownMenuTrigger: mocks.MockDropdownMenuTrigger,
-		DropdownMenuPortal: mocks.MockDropdownMenuPortal,
-		DropdownMenuContent: mocks.MockDropdownMenuContent,
-		DropdownMenuItem: mocks.MockDropdownMenuItem,
-		DropdownMenuSeparator: mocks.MockDropdownMenuSeparator,
-		DropdownMenuLabel: mocks.MockDropdownMenuLabel,
-		DropdownMenuGroup: mocks.MockDropdownMenuGroup,
-		DropdownMenuSub: mocks.MockDropdownMenuSub,
-		DropdownMenuSubTrigger: mocks.MockDropdownMenuSubTrigger,
-		DropdownMenuSubContent: mocks.MockDropdownMenuSubContent,
-		DropdownMenuRadioGroup: mocks.MockDropdownMenuRadioGroup,
-		DropdownMenuRadioItem: mocks.MockDropdownMenuRadioItem,
-		DropdownMenuCheckboxItem: mocks.MockDropdownMenuCheckboxItem,
-		DropdownMenuItemIndicator: mocks.MockDropdownMenuItemIndicator,
-	};
-});
-
 vi.mock("@radix-ui/react-menu", async () => {
 	const mocks = await import("../mocks/radix-ui-mocks");
 	return {
