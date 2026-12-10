@@ -36,7 +36,8 @@ The `@/` import alias points to the repository root, not `src/`.
 
 ## Install and run
 
-Use Bun to install packages and run scripts, pinned by `packageManager` in `package.json`.
+Use Bun to install packages and run scripts.
+CI installs the Bun version named in `packageManager` in `package.json`; Bun does not enforce that locally, so use the same version.
 Bun installs with the isolated layout (`bunfig.toml`), so a package can import only what it declares.
 Node runs the tests, the build and the app: run scripts with `bun run <script>` and installed tools with `bun run <tool>`, and never pass `--bun`.
 `bun test` starts Bun's own test runner, not Vitest; use `bun run test:unit` or `bun run test:integration`.

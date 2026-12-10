@@ -9,7 +9,7 @@ You can run the application on your host while PostgreSQL runs locally or in the
 
 ## Prerequisites and configuration
 
-Use Node 20 from `.nvmrc`. `package.json` accepts Node `>=20 <23`. Install the Bun version named in `package.json` as `packageManager`, then install dependencies:
+Use Node 20 from `.nvmrc`. `package.json` accepts Node `>=20 <23`. CI installs the Bun version named in `package.json` as `packageManager`; Bun does not enforce that locally, so install the same version, then install dependencies:
 
 ```bash
 bun install
