@@ -110,13 +110,14 @@ if [[ -z "$seed_password" ]]; then
 fi
 
 echo "== 1/6 generate prisma client (placeholder DATABASE_URL, so a fresh checkout builds)"
-DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
-	env -C "$REPO_ROOT" bun x --no-install prisma generate >"$build_log" 2>&1 \
+( cd "$REPO_ROOT" \
+	&& DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder" \
+		bun x --no-install prisma generate ) >"$build_log" 2>&1 \
 	|| { tail -30 "$build_log" >&2; exit 1; }
 
 echo "== 2/6 production build"
 # page-data collection needs a reachable database; the admin DB on the test container will do
-DATABASE_URL="$ADMIN_URL" env -C "$REPO_ROOT" bun run build >>"$build_log" 2>&1 \
+( cd "$REPO_ROOT" && DATABASE_URL="$ADMIN_URL" bun run build ) >>"$build_log" 2>&1 \
 	|| { tail -30 "$build_log" >&2; exit 1; }
 # next build rewrites these two tracked files; put them back so the checkout stays clean
 git -C "$REPO_ROOT" checkout -- tsconfig.json next-env.d.ts 2>/dev/null || true
@@ -134,16 +135,17 @@ cat >"$state_file" <<EOF
 DB=$db
 PORT=$port
 EOF
-DATABASE_URL="$db_url" env -C "$REPO_ROOT" bun x --no-install prisma migrate deploy >"$migrate_log" 2>&1 \
+( cd "$REPO_ROOT" && DATABASE_URL="$db_url" bun x --no-install prisma migrate deploy ) >"$migrate_log" 2>&1 \
 	|| { tail -20 "$migrate_log" >&2; exit 1; }
 
 echo "== 5/6 seed"
-DATABASE_URL="$db_url" SEED_USER_PASSWORD="$seed_password" \
-	env -C "$REPO_ROOT" bun x --no-install tsx prisma/seed/dev-seed.ts >"$seed_log" 2>&1 \
+( cd "$REPO_ROOT" \
+	&& DATABASE_URL="$db_url" SEED_USER_PASSWORD="$seed_password" \
+		bun x --no-install tsx prisma/seed/dev-seed.ts ) >"$seed_log" 2>&1 \
 	|| { tail -20 "$seed_log" >&2; exit 1; }
 # one trashed case with an archived Discover copy, so the page checker measures those pages populated
-DATABASE_URL="$db_url" \
-	env -C "$REPO_ROOT" bun x --no-install tsx prisma/seed/page-check-state.ts >>"$seed_log" 2>&1 \
+( cd "$REPO_ROOT" \
+	&& DATABASE_URL="$db_url" bun x --no-install tsx prisma/seed/page-check-state.ts ) >>"$seed_log" 2>&1 \
 	|| { tail -20 "$seed_log" >&2; exit 1; }
 
 echo "== 6/6 start standalone server on :$port"
