@@ -16,10 +16,6 @@ import type { HealthMismatch } from "../health-types";
 import { checkLists, storedCriteria } from "./criteria-test-data";
 import { item, status } from "./health-test-data";
 
-vi.mock("@radix-ui/react-select", async () => {
-	return await vi.importActual("@radix-ui/react-select");
-});
-
 beforeEach(() => {
 	installFakeEventSource();
 });

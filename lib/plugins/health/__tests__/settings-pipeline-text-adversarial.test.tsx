@@ -14,10 +14,6 @@ import type {
 } from "../health-types";
 import { INTEGRATION, storedCriteria } from "./criteria-test-data";
 
-vi.mock("@radix-ui/react-select", async () => {
-	return await vi.importActual("@radix-ui/react-select");
-});
-
 beforeEach(() => {
 	installFakeEventSource();
 });
