@@ -9,6 +9,7 @@ import {
 	parseAuditOutput,
 	parseBaseline,
 	run,
+	usableAuditOutput,
 } from "../check-advisories";
 
 const TODAY = "2026-11-15";
@@ -169,6 +170,65 @@ describe("check-advisories", () => {
 		).toThrow("without an id, severity or package");
 	});
 
+	it("refuses an error object, the old report shape and an entry without a severity", () => {
+		expect(() => parseAuditOutput('{"error":"rate limited"}')).toThrow(
+			"malformed entry"
+		);
+		expect(() => parseAuditOutput('{"advisories":{}}')).toThrow(
+			"malformed entry"
+		);
+		expect(() =>
+			parseAuditOutput(
+				'{"left-pad":[{"url":"https://github.com/advisories/GHSA-aaaa-aaaa-aaaa"}]}'
+			)
+		).toThrow("without an id, severity or package");
+	});
+
+	it("refuses a low or moderate entry whose url has no GitHub advisory id", () => {
+		for (const severity of ["low", "moderate"]) {
+			expect(() =>
+				parseAuditOutput(
+					`{"left-pad":[{"severity":"${severity}","url":"https://example.com/x"}]}`
+				)
+			).toThrow("without an id, severity or package");
+		}
+	});
+
+	it("refuses an uppercase or unknown severity word", () => {
+		for (const severity of ["HIGH", "Critical", "severe"]) {
+			expect(() =>
+				parseAuditOutput(auditJson([{ ghsa: "GHSA-aaaa-aaaa-aaaa", severity }]))
+			).toThrow("unknown severity");
+		}
+		expect(() =>
+			parseAuditOutput(
+				auditJson([{ ghsa: "GHSA-aaaa-aaaa-aaaa", severity: "moderate" }])
+			)
+		).not.toThrow();
+	});
+
+	it("gives one entry, at the higher severity, for one advisory under two packages", () => {
+		const text = auditJson([
+			{ ghsa: "GHSA-aaaa-aaaa-aaaa", severity: "high", name: "a" },
+			{ ghsa: "GHSA-aaaa-aaaa-aaaa", severity: "critical", name: "b" },
+		]);
+		expect(parseAuditOutput(text)).toEqual([
+			{ ghsa: "GHSA-aaaa-aaaa-aaaa", package: "b", severity: "critical" },
+		]);
+	});
+
+	it("refuses a non-zero exit with no entries and keeps a non-zero exit with entries", () => {
+		for (const empty of ["{}", '{"left-pad":[]}', "", "not json"]) {
+			expect(() => usableAuditOutput(1, empty)).toThrow(AdvisoryCheckError);
+		}
+		expect(() => usableAuditOutput(null, "{}")).toThrow("signal");
+		expect(usableAuditOutput(0, "{}")).toBe("{}");
+		const found = auditJson([
+			{ ghsa: "GHSA-aaaa-aaaa-aaaa", severity: "high" },
+		]);
+		expect(usableAuditOutput(1, found)).toBe(found);
+	});
+
 	it("fails when a development-only entry meets the same advisory in production", () => {
 		const reported = parseAuditOutput(
 			auditJson([{ ghsa: "GHSA-aaaa-aaaa-aaaa", severity: "high" }])
@@ -263,6 +323,14 @@ describe("running the check", () => {
 		const file = baselineFile([]);
 		expect(run(["--baseline", file], () => "", TODAY)).toBe(1);
 		expect(run(["--baseline"], () => auditJson([]), TODAY)).toBe(1);
+	});
+
+	it("exits 1 when only the production audit returns unusable output", () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const file = baselineFile([]);
+		const readAudit = (productionOnly: boolean) =>
+			productionOnly ? '{"error":"rate limited"}' : auditJson([]);
+		expect(run(["--baseline", file], readAudit, TODAY)).toBe(1);
 	});
 
 	it("warns about a stale baseline entry and still exits 0", () => {

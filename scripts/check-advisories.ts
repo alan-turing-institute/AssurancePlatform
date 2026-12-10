@@ -25,8 +25,10 @@
  * with no findings prints `{}`.
  *
  * Fails closed: output that is missing, is not JSON, is not an object of
- * advisory lists, or holds an advisory without a GHSA id in its url is an
- * error, never a pass.
+ * advisory lists, holds an advisory without a GHSA id in its url or with a
+ * severity other than info, low, moderate, high or critical, or comes from a
+ * Bun run that exited non-zero with no advisory entries, is an error, never a
+ * pass.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -61,6 +63,13 @@ export interface Evaluation {
 }
 
 const SEVERITY_RANK: Record<string, number> = { high: 1, critical: 2 };
+const KNOWN_SEVERITIES = new Set([
+	"info",
+	"low",
+	"moderate",
+	"high",
+	"critical",
+]);
 
 export class AdvisoryCheckError extends Error {}
 
@@ -110,6 +119,11 @@ function readAdvisory(raw: unknown, name: string): Advisory {
 	if (ghsa === undefined || typeof raw.severity !== "string") {
 		throw new AdvisoryCheckError(
 			"The audit output holds an entry without an id, severity or package."
+		);
+	}
+	if (!KNOWN_SEVERITIES.has(raw.severity)) {
+		throw new AdvisoryCheckError(
+			`The audit output holds an entry with an unknown severity "${raw.severity}".`
 		);
 	}
 	return { ghsa, package: name, severity: raw.severity };
@@ -249,9 +263,38 @@ export function evaluate(
 	return { failures, warnings };
 }
 
+function reportHasEntries(text: string): boolean {
+	try {
+		const parsed: unknown = JSON.parse(text);
+		return (
+			isRecord(parsed) &&
+			Object.values(parsed).some(
+				(list) => Array.isArray(list) && list.length > 0
+			)
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Returns the audit output, or throws when Bun failed. `bun audit` exits
+ * non-zero when it finds advisories, so a non-zero exit with entries in the
+ * report is the normal case; a non-zero exit with no entries is a failed run.
+ */
+export function usableAuditOutput(
+	status: number | null,
+	stdout: string
+): string {
+	if (status !== 0 && !reportHasEntries(stdout)) {
+		throw new AdvisoryCheckError(
+			`bun audit exited with ${status === null ? "a signal" : `status ${status}`} and reported no advisories.`
+		);
+	}
+	return stdout;
+}
+
 function runAudit(productionOnly: boolean): string {
-	// `bun audit` exits non-zero when it finds anything, so the exit code says
-	// nothing about whether the output is usable; the parser decides that.
 	const args = productionOnly
 		? ["audit", "--prod", "--json"]
 		: ["audit", "--json"];
@@ -264,7 +307,7 @@ function runAudit(productionOnly: boolean): string {
 			`Could not run bun audit: ${result.error.message}`
 		);
 	}
-	return result.stdout;
+	return usableAuditOutput(result.status, result.stdout);
 }
 
 /** Runs the check and returns the process exit code. */
