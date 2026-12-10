@@ -5,6 +5,7 @@ import {
 	render,
 	renderWithReactFlow,
 	screen,
+	within,
 } from "@/src/__tests__/utils/test-utils";
 import BaseNode from "../base-node";
 import ReferenceText from "../reference-text";
@@ -47,9 +48,10 @@ describe("ReferenceText", () => {
 
 		await user.hover(screen.getByText("window"));
 
-		expect(await screen.findByText(WINDOW.text)).toBeInTheDocument();
-		expect(screen.getByText("Value: 5 minutes")).toBeInTheDocument();
-		expect(screen.getByText("Defined on G1")).toBeInTheDocument();
+		const tooltip = await screen.findByRole("tooltip");
+		expect(within(tooltip).getByText(WINDOW.text)).toBeInTheDocument();
+		expect(within(tooltip).getByText("Value: 5 minutes")).toBeInTheDocument();
+		expect(within(tooltip).getByText("Defined on G1")).toBeInTheDocument();
 	});
 
 	it("marks a reference with no definition in reach, for sighted and screen-reader users", async () => {
@@ -63,9 +65,9 @@ describe("ReferenceText", () => {
 		expect(screen.getByText("(definition not found)")).toHaveClass("sr-only");
 
 		await user.hover(word);
-		expect(
-			await screen.findByText("No definition of 'window' above this element")
-		).toBeInTheDocument();
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"No definition of 'window' above this element"
+		);
 	});
 
 	it("gives a reference no tooltip of its own unless asked", async () => {
@@ -120,7 +122,9 @@ describe("ReferenceText", () => {
 			expect(screen.getByText("(variable not set)")).toHaveClass("sr-only");
 
 			await user.hover(word);
-			expect(await screen.findByText("Not set yet")).toBeInTheDocument();
+			expect(await screen.findByRole("tooltip")).toHaveTextContent(
+				"Not set yet"
+			);
 		});
 
 		it("shows its value in the tooltip as well", async () => {
@@ -136,8 +140,11 @@ describe("ReferenceText", () => {
 
 			await user.hover(screen.getByText("AcmeBot"));
 
-			expect(await screen.findByText("Value: AcmeBot")).toBeInTheDocument();
-			expect(screen.getByText("the system under test")).toBeInTheDocument();
+			const tooltip = await screen.findByRole("tooltip");
+			expect(within(tooltip).getByText("Value: AcmeBot")).toBeInTheDocument();
+			expect(
+				within(tooltip).getByText("the system under test")
+			).toBeInTheDocument();
 		});
 	});
 
@@ -186,7 +193,8 @@ describe("BaseNode — defined terms", () => {
 
 		await user.hover(screen.getByText(CARD_START));
 
-		const plain = await screen.findByText(PLAIN_TAIL);
+		const tooltip = await screen.findByRole("tooltip");
+		const plain = within(tooltip).getByText(PLAIN_TAIL);
 		expect(plain.textContent).not.toContain("#");
 		expect(screen.queryByText(WINDOW.text)).not.toBeInTheDocument();
 	});
@@ -232,8 +240,9 @@ describe("BaseNode — defined terms", () => {
 
 		await user.hover(screen.getByText("window"));
 
-		expect(await screen.findByText(WINDOW.text)).toBeInTheDocument();
-		expect(screen.getByText("Defined on G1")).toBeInTheDocument();
+		const tooltip = await screen.findByRole("tooltip");
+		expect(within(tooltip).getByText(WINDOW.text)).toBeInTheDocument();
+		expect(within(tooltip).getByText("Defined on G1")).toBeInTheDocument();
 	});
 
 	it("reads a variable in the expanded context section with its value, or that it is not set", () => {

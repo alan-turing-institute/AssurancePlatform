@@ -406,21 +406,28 @@ describe("a reference drawn as a word", () => {
 			variable(`${IMG}${SCRIPT}`),
 			variable(undefined, "other", OTHER)
 		);
-		const { container } = render(
+		const card = (
 			<ReferenceText
 				terms={terms}
 				text={`${ref("system", SYS)} ${ref("other", OTHER)}`}
 				withTooltips
 			/>
 		);
-		const [set, unset] = words(container);
+		// Each word is hovered on a fresh render: moving the pointer from one
+		// word to the next relies on pointer geometry the simulated page lacks.
+		const first = render(card);
+		const [set] = words(first.container);
 		await user.hover(set as Element);
+		const tooltip = await screen.findByRole("tooltip");
 		expect(document.body.querySelector(MARKUP_SELECTOR)).toBeNull();
-		expect(document.body.textContent).toContain(IMG);
-		expect(document.body.textContent).toContain("the system under test");
-		await user.unhover(set as Element);
+		expect(tooltip).toHaveTextContent(IMG);
+		expect(tooltip).toHaveTextContent("the system under test");
+		first.unmount();
+
+		const second = render(card);
+		const [, unset] = words(second.container);
 		await user.hover(unset as Element);
-		await waitFor(() => expect(document.body.textContent).toMatch(NOT_SET));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(NOT_SET);
 	});
 
 	it("keeps an ordinary term's value in the tooltip as before", async () => {
@@ -433,8 +440,9 @@ describe("a reference drawn as a word", () => {
 			/>
 		);
 		await user.hover(words(container)[0] as Element);
-		expect(document.body.textContent).toContain("Value: 5 minutes");
-		expect(document.body.textContent).not.toMatch(NOT_SET);
+		const tooltip = await screen.findByRole("tooltip");
+		expect(tooltip).toHaveTextContent("Value: 5 minutes");
+		expect(tooltip).not.toHaveTextContent(NOT_SET);
 	});
 });
 

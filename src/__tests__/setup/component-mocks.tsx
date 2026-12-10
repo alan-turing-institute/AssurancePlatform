@@ -129,18 +129,6 @@ vi.mock("reactflow", () => {
 // Radix UI mocks
 // ============================================
 
-vi.mock("@radix-ui/react-tooltip", async () => {
-	const mocks = await import("../mocks/radix-ui-mocks");
-	return {
-		Root: mocks.MockTooltipRoot,
-		Trigger: mocks.MockTooltipTrigger,
-		Portal: ({ children }: { children: React.ReactNode }) => children,
-		Content: mocks.MockTooltipContent,
-		Arrow: mocks.MockTooltipArrow,
-		Provider: mocks.MockTooltipProvider,
-	};
-});
-
 vi.mock("@radix-ui/react-popover", async () => {
 	const mocks = await import("../mocks/radix-ui-mocks");
 	return {

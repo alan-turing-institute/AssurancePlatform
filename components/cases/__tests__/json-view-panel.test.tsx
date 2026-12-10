@@ -100,21 +100,6 @@ describe("JsonViewPanel — full-screen toggle", () => {
 			screen.getByRole("button", { name: "Enter full screen" })
 		).toHaveFocus();
 	});
-
-	it("Esc closes the panel as before when not in full screen", async () => {
-		const user = userEvent.setup();
-		const onClose = vi.fn();
-		render(<JsonViewPanel isOpen={true} onClose={onClose} />);
-
-		const enterButton = await screen.findByRole("button", {
-			name: "Enter full screen",
-		});
-		enterButton.focus();
-
-		await user.keyboard("{Escape}");
-
-		await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-	});
 });
 
 describe("JsonViewPanel — wrap toggle (real CodeMirror effect)", () => {

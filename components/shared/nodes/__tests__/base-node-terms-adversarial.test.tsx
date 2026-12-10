@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { DefinedTerm } from "@/lib/case/defined-terms";
-import { renderWithReactFlow } from "@/src/__tests__/utils/test-utils";
+import { renderWithReactFlow, screen } from "@/src/__tests__/utils/test-utils";
 import BaseNode from "../base-node";
 
 const ID_A = "aaaaaaaaaa";
@@ -77,7 +77,9 @@ describe("a collapsed card with references", () => {
 		expect(words(container)).toHaveLength(1);
 		await user.hover(words(container)[0] as Element);
 		// The one tooltip is the whole text in plain form; the term's meaning is not shown.
-		expect(document.body.textContent).toContain("See the {window} first.");
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"See the {window} first."
+		);
 		expect(document.body.textContent).not.toContain("the moving interval");
 		expect(document.body.textContent).not.toContain("Value: 5 minutes");
 	});
@@ -97,7 +99,7 @@ describe("a collapsed card with references", () => {
 		expect(container.textContent).not.toContain("{");
 		expect(container.textContent).not.toContain("#");
 		await user.hover(container.querySelector("p") as Element);
-		expect(document.body.textContent).toContain(
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
 			`${"b".repeat(176)} {window} and then more words after it`
 		);
 		expect(document.body.textContent).not.toContain(ID_A);
@@ -129,9 +131,10 @@ describe("an expanded card with references", () => {
 			/>
 		);
 		await user.hover(words(container)[0] as Element);
-		expect(document.body.textContent).toContain("the moving interval");
-		expect(document.body.textContent).toContain("Value: 5 minutes");
-		expect(document.body.textContent).toContain("Defined on G1");
+		const tooltip = await screen.findByRole("tooltip");
+		expect(tooltip).toHaveTextContent("the moving interval");
+		expect(tooltip).toHaveTextContent("Value: 5 minutes");
+		expect(tooltip).toHaveTextContent("Defined on G1");
 		// The sections beneath the description read as words, not tokens.
 		expect(container.textContent).toContain(
 			"window — the moving interval (5 minutes)"

@@ -1,12 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { axe } from "vitest-axe";
 import { UnsupportedMarkerBadge } from "../unsupported-marker-badge";
-
-// The repo-wide tooltip mock opens on focus and adds nothing of its own, so it
-// would hide a tab stop the real primitive added. These tests need the real one.
-vi.unmock("@radix-ui/react-tooltip");
 
 const EXPLANATION =
 	"Nothing supports this yet. Add a strategy, claim or evidence beneath it, or set its status (for example to Needs support or Assumed).";

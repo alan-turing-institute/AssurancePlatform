@@ -25,181 +25,6 @@ interface MockRootProps {
 	open?: boolean;
 }
 
-// Tooltip Mock with state management
-interface TooltipContextValue {
-	open: boolean;
-	setOpen: (open: boolean) => void;
-}
-
-const TooltipContext = React.createContext<TooltipContextValue | null>(null);
-
-export const MockTooltipProvider = ({ children }: { children: ReactNode }) => (
-	<>{children}</>
-);
-
-interface TooltipRootProps {
-	children?: ReactNode;
-	defaultOpen?: boolean;
-	onOpenChange?: (open: boolean) => void;
-	open?: boolean;
-}
-
-export const MockTooltipRoot = ({
-	children,
-	defaultOpen = false,
-	open: controlledOpen,
-	onOpenChange,
-}: TooltipRootProps) => {
-	const [open, setOpen] = useState(controlledOpen ?? defaultOpen);
-
-	useEffect(() => {
-		if (controlledOpen !== undefined) {
-			setOpen(controlledOpen);
-		}
-	}, [controlledOpen]);
-
-	const handleOpenChange = (newOpen: boolean) => {
-		if (controlledOpen === undefined) {
-			setOpen(newOpen);
-		}
-		onOpenChange?.(newOpen);
-	};
-
-	return (
-		<TooltipContext.Provider value={{ open, setOpen: handleOpenChange }}>
-			{children}
-		</TooltipContext.Provider>
-	);
-};
-
-interface TooltipTriggerProps {
-	asChild?: boolean;
-	children?: ReactNode;
-	disabled?: boolean;
-	[key: string]: unknown;
-}
-
-export const MockTooltipTrigger = ({
-	children,
-	asChild,
-	...props
-}: TooltipTriggerProps) => {
-	const context = React.useContext(TooltipContext);
-	const ref = useRef<HTMLElement>(null);
-
-	const handleMouseEnter = () => {
-		context?.setOpen(true);
-	};
-
-	const handleMouseLeave = () => {
-		context?.setOpen(false);
-	};
-
-	const handleFocus = () => {
-		context?.setOpen(true);
-	};
-
-	const handleBlur = () => {
-		context?.setOpen(false);
-	};
-
-	// For disabled elements, we need to use pointer events on a wrapper
-	const isDisabled =
-		props.disabled ||
-		(React.isValidElement(children) &&
-			(children.props as Record<string, unknown>)?.disabled);
-
-	const triggerProps = {
-		onMouseEnter: isDisabled ? undefined : handleMouseEnter,
-		onMouseLeave: isDisabled ? undefined : handleMouseLeave,
-		onFocus: isDisabled ? undefined : handleFocus,
-		onBlur: isDisabled ? undefined : handleBlur,
-		"aria-describedby": context?.open ? "tooltip" : undefined,
-		...props,
-	};
-
-	// For disabled elements, wrap in a span that can capture pointer events
-	if (isDisabled) {
-		const wrapperProps = {
-			onMouseEnter: handleMouseEnter,
-			onMouseLeave: handleMouseLeave,
-			style: { display: "inline-block" },
-		};
-
-		if (asChild && React.isValidElement(children)) {
-			return (
-				<span {...wrapperProps}>
-					{cloneElement(children as ReactElement<Record<string, unknown>>, {
-						...triggerProps,
-						ref,
-					})}
-				</span>
-			);
-		}
-
-		return (
-			<span {...wrapperProps}>
-				<button
-					type="button"
-					{...triggerProps}
-					ref={ref as React.RefObject<HTMLButtonElement>}
-				>
-					{children}
-				</button>
-			</span>
-		);
-	}
-
-	if (asChild && React.isValidElement(children)) {
-		return cloneElement(
-			children as ReactElement<Record<string, unknown>>,
-			triggerProps
-		);
-	}
-
-	return (
-		<button type="button" {...triggerProps}>
-			{children}
-		</button>
-	);
-};
-
-interface TooltipContentProps {
-	align?: string;
-	children?: ReactNode;
-	side?: string;
-	sideOffset?: number;
-	[key: string]: unknown;
-}
-
-export const MockTooltipContent = ({
-	children,
-	sideOffset: _sideOffset,
-	...props
-}: TooltipContentProps) => {
-	const context = React.useContext(TooltipContext);
-
-	if (!context?.open) {
-		return null;
-	}
-
-	// Filter out Radix-specific props that shouldn't be on DOM elements
-	const { side: _side, align: _align, ...domProps } = props;
-
-	return (
-		<div
-			data-testid="tooltip-content"
-			id="tooltip"
-			role="tooltip"
-			{...domProps}
-		>
-			{children}
-		</div>
-	);
-};
-
-export const MockTooltipArrow = () => <div data-testid="tooltip-arrow" />;
-
 // Dialog Mock with state management
 interface DialogContextValue {
 	open: boolean;
@@ -394,13 +219,26 @@ export const MockDropdownMenuTrigger = ({
 	...props
 }: MockTriggerProps) => {
 	const context = React.useContext(DropdownMenuContext);
+	// A wrapping trigger (such as a real tooltip's) passes its own handlers
+	// in; both run.
+	const {
+		onClick: outerOnClick,
+		onKeyDown: outerOnKeyDown,
+		...restProps
+	} = props as {
+		onClick?: (e: React.MouseEvent) => void;
+		onKeyDown?: (e: React.KeyboardEvent) => void;
+		[key: string]: unknown;
+	};
 
 	const handleClick = (e: React.MouseEvent) => {
+		outerOnClick?.(e);
 		e.preventDefault();
 		context?.setOpen(!context.open);
 	};
 
 	const handleKeyDown = (e: React.KeyboardEvent) => {
+		outerOnKeyDown?.(e);
 		if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
 			context?.setOpen(!context.open);
@@ -411,12 +249,12 @@ export const MockDropdownMenuTrigger = ({
 	};
 
 	const triggerProps = {
-		onClick: handleClick,
-		onKeyDown: handleKeyDown,
 		"aria-haspopup": "menu" as const,
 		"aria-expanded": context?.open,
 		"data-state": context?.open ? "open" : "closed",
-		...props,
+		...restProps,
+		onClick: handleClick,
+		onKeyDown: handleKeyDown,
 	};
 
 	if (asChild && React.isValidElement(children)) {

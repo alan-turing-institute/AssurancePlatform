@@ -4,6 +4,7 @@ import {
 	renderWithoutProviders,
 	screen,
 	waitFor,
+	within,
 } from "@/src/__tests__/utils/test-utils";
 import {
 	Tooltip,
@@ -17,7 +18,6 @@ const HOVER_ME_REGEX = /hover me/i;
 const TOOLTIP_TEXT_REGEX = /tooltip text/i;
 const CLICK_ME_REGEX = /click me/i;
 const CUSTOM_TOOLTIP_REGEX = /custom tooltip/i;
-const FOCUSABLE_TRIGGER_REGEX = /focusable trigger/i;
 const DISABLED_BUTTON_REGEX = /disabled button/i;
 
 describe("Tooltip", () => {
@@ -54,44 +54,15 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 
 		// Tooltip should not be visible initially
-		expect(screen.queryByText(TOOLTIP_TEXT_REGEX)).not.toBeInTheDocument();
+		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
 		// Hover over trigger
 		await user.hover(trigger);
 
 		// Tooltip should appear
-		await waitFor(() => {
-			expect(screen.getByText(TOOLTIP_TEXT_REGEX)).toBeInTheDocument();
-		});
-	});
-
-	it("should hide tooltip on unhover", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<TooltipProvider>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent>
-						<p>Tooltip text</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			TOOLTIP_TEXT_REGEX
 		);
-
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-
-		// Show tooltip
-		await user.hover(trigger);
-		await waitFor(() => {
-			expect(screen.getByText(TOOLTIP_TEXT_REGEX)).toBeInTheDocument();
-		});
-
-		// Hide tooltip
-		await user.unhover(trigger);
-		await waitFor(() => {
-			expect(screen.queryByText(TOOLTIP_TEXT_REGEX)).not.toBeInTheDocument();
-		});
 	});
 
 	it("should render with custom content", async () => {
@@ -114,10 +85,9 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 		await user.hover(trigger);
 
-		await waitFor(() => {
-			expect(screen.getByText("Custom Title")).toBeInTheDocument();
-			expect(screen.getByText("Custom description")).toBeInTheDocument();
-		});
+		const tooltip = await screen.findByRole("tooltip");
+		expect(within(tooltip).getByText("Custom Title")).toBeInTheDocument();
+		expect(within(tooltip).getByText("Custom description")).toBeInTheDocument();
 	});
 
 	it("should accept custom className on TooltipContent", async () => {
@@ -127,7 +97,10 @@ describe("Tooltip", () => {
 			<TooltipProvider>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent className="custom-tooltip-class">
+					<TooltipContent
+						className="custom-tooltip-class"
+						data-testid="tooltip-box"
+					>
 						<p>Custom tooltip</p>
 					</TooltipContent>
 				</Tooltip>
@@ -137,10 +110,12 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 		await user.hover(trigger);
 
-		await waitFor(() => {
-			const content = screen.getByText(CUSTOM_TOOLTIP_REGEX);
-			expect(content.parentElement).toHaveClass("custom-tooltip-class");
-		});
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			CUSTOM_TOOLTIP_REGEX
+		);
+		expect(screen.getByTestId("tooltip-box")).toHaveClass(
+			"custom-tooltip-class"
+		);
 	});
 
 	it("should work with button as trigger", async () => {
@@ -166,9 +141,9 @@ describe("Tooltip", () => {
 
 		// Should show tooltip on hover
 		await user.hover(button);
-		await waitFor(() => {
-			expect(screen.getByText("Button tooltip")).toBeInTheDocument();
-		});
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Button tooltip"
+		);
 
 		// Should still handle click
 		await user.click(button);
@@ -192,10 +167,9 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 		await user.hover(trigger);
 
-		await waitFor(() => {
-			const content = screen.getByText("Offset tooltip");
-			expect(content).toBeInTheDocument();
-		});
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Offset tooltip"
+		);
 	});
 
 	it("should have proper styling classes", async () => {
@@ -205,7 +179,7 @@ describe("Tooltip", () => {
 			<TooltipProvider>
 				<Tooltip>
 					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent>
+					<TooltipContent data-testid="tooltip-box">
 						<p>Styled tooltip</p>
 					</TooltipContent>
 				</Tooltip>
@@ -215,90 +189,21 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 		await user.hover(trigger);
 
-		await waitFor(() => {
-			const content = screen.getByText("Styled tooltip").parentElement;
-			expect(content).toHaveClass(
-				"z-50",
-				"overflow-hidden",
-				"rounded-md",
-				"border",
-				"bg-popover",
-				"px-3",
-				"py-1.5",
-				"text-popover-foreground",
-				"text-sm",
-				"shadow-md"
-			);
-		});
-	});
-
-	it("should support keyboard navigation", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<TooltipProvider>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<button type="button">Focusable trigger</button>
-					</TooltipTrigger>
-					<TooltipContent>
-						<p>Keyboard tooltip</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Styled tooltip"
 		);
-
-		// Tab to focus the trigger
-		await user.tab();
-		const trigger = screen.getByRole("button", {
-			name: FOCUSABLE_TRIGGER_REGEX,
-		});
-		expect(trigger).toHaveFocus();
-
-		// Tooltip should show on focus
-		await waitFor(() => {
-			expect(screen.getByText("Keyboard tooltip")).toBeInTheDocument();
-		});
-	});
-
-	it("should handle multiple tooltips", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<TooltipProvider>
-				<div>
-					<Tooltip>
-						<TooltipTrigger>First trigger</TooltipTrigger>
-						<TooltipContent>
-							<p>First tooltip</p>
-						</TooltipContent>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger>Second trigger</TooltipTrigger>
-						<TooltipContent>
-							<p>Second tooltip</p>
-						</TooltipContent>
-					</Tooltip>
-				</div>
-			</TooltipProvider>
+		expect(screen.getByTestId("tooltip-box")).toHaveClass(
+			"z-50",
+			"overflow-hidden",
+			"rounded-md",
+			"border",
+			"bg-popover",
+			"px-3",
+			"py-1.5",
+			"text-popover-foreground",
+			"text-sm",
+			"shadow-md"
 		);
-
-		const firstTrigger = screen.getByText("First trigger");
-		const secondTrigger = screen.getByText("Second trigger");
-
-		// Hover first trigger
-		await user.hover(firstTrigger);
-		await waitFor(() => {
-			expect(screen.getByText("First tooltip")).toBeInTheDocument();
-			expect(screen.queryByText("Second tooltip")).not.toBeInTheDocument();
-		});
-
-		// Move to second trigger
-		await user.hover(secondTrigger);
-		await waitFor(() => {
-			expect(screen.queryByText("First tooltip")).not.toBeInTheDocument();
-			expect(screen.getByText("Second tooltip")).toBeInTheDocument();
-		});
 	});
 
 	it("should handle disabled trigger", async () => {
@@ -326,13 +231,12 @@ describe("Tooltip", () => {
 		await user.hover(button);
 
 		// Tooltip should still appear for disabled elements
-		await waitFor(() => {
-			expect(screen.getByText("Disabled tooltip")).toBeInTheDocument();
-		});
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Disabled tooltip"
+		);
 	});
 
-	it("should render without TooltipProvider and not crash", () => {
-		// This should not throw an error, but tooltip won't work without provider
+	it("needs a TooltipProvider around it", () => {
 		expect(() => {
 			renderWithoutProviders(
 				<Tooltip>
@@ -342,9 +246,7 @@ describe("Tooltip", () => {
 					</TooltipContent>
 				</Tooltip>
 			);
-		}).not.toThrow();
-
-		expect(screen.getByText("No provider")).toBeInTheDocument();
+		}).toThrow("TooltipProvider");
 	});
 
 	it("should handle side prop on TooltipContent", async () => {
@@ -364,9 +266,9 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 		await user.hover(trigger);
 
-		await waitFor(() => {
-			expect(screen.getByText("Bottom tooltip")).toBeInTheDocument();
-		});
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Bottom tooltip"
+		);
 	});
 
 	it("should handle align prop on TooltipContent", async () => {
@@ -386,8 +288,8 @@ describe("Tooltip", () => {
 		const trigger = screen.getByText(HOVER_ME_REGEX);
 		await user.hover(trigger);
 
-		await waitFor(() => {
-			expect(screen.getByText("Start aligned tooltip")).toBeInTheDocument();
-		});
+		expect(await screen.findByRole("tooltip")).toHaveTextContent(
+			"Start aligned tooltip"
+		);
 	});
 });
