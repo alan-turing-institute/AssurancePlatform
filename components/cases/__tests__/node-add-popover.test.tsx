@@ -2,14 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import type { Node } from "reactflow";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import NodeAddPopover from "../node-add-popover";
-
-// The repo-wide Radix mocks (src/__tests__/setup/component-mocks.tsx) are
-// simplified state containers that don't implement real dismiss behaviour
-// (outside click / Escape), so this file needs the actual primitive — the
-// dismiss-behaviour tests below would be false-green against the mock.
-vi.unmock("@radix-ui/react-popover");
 
 const NODE: Node = {
 	id: "1",
