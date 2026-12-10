@@ -102,7 +102,7 @@ services:
     # processes alive for hot-module compilation, which measured 2.8GB+ RSS
     # after loading a single page (checked again on the Fumadocs migration,
     # not just historically true of Nextra) — well past the 2g limit above.
-    # For hot reload, run `pnpm dev` on the host against this stack's Postgres.
+    # For hot reload, run `bun run dev` on the host against this stack's Postgres.
     #
     # No bind mount of source: this image bakes the checked-out source in at
     # `docker build` time (see Dockerfile.dev). After any source change,

@@ -1,4 +1,8 @@
 #syntax=docker/dockerfile:1.4
+# The musl (Alpine) build of Bun, pinned to the version in package.json's
+# packageManager. Only the build stages use it; the runner stage runs Node.
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
+
 FROM node:20-alpine AS base
 
 # Declare build arguments
@@ -18,15 +22,10 @@ RUN apk add --no-cache libc6-compat
 
 WORKDIR /app
 
-# Install dependencies based on the preferred package manager
-COPY --link package.json yarn.lock* package-lock.json* pnpm-lock.yaml* ./
+COPY --from=bun --link /usr/local/bin/bun /usr/local/bin/bun
+COPY --link package.json bun.lock bunfig.toml ./
 COPY --link patches/ ./patches/
-RUN \
-  if [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i --frozen-lockfile; \
-  elif [ -f yarn.lock ]; then yarn --frozen-lockfile; \
-  elif [ -f package-lock.json ]; then npm ci; \
-  else echo "Lockfile not found." && exit 1; \
-  fi
+RUN bun install --frozen-lockfile
 
 
 # 2. Rebuild the source code only when needed
@@ -45,6 +44,7 @@ ARG DATABASE_URL
 RUN apk add --no-cache libc6-compat
 
 WORKDIR /app
+COPY --from=bun --link /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=deps --link /app/node_modules ./node_modules
 COPY --link . .
 
@@ -68,7 +68,7 @@ ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy"
 # compile is a large share of it, regardless of which docs framework sits on top)
 ENV NODE_OPTIONS="--max-old-space-size=6144"
 RUN --mount=type=cache,target=/app/.next/cache \
-    npx prisma generate && corepack enable pnpm && pnpm build
+    bun x --no-install prisma generate && bun run build
 
 # 3. Production image, copy all the files and run next
 FROM base AS runner
