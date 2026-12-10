@@ -278,61 +278,6 @@ export const MockDialogPortal = ({ children }: { children: ReactNode }) => {
 	return <>{children}</>;
 };
 
-export const MockDialogOverlay = ({
-	children,
-	...props
-}: MockComponentProps) => (
-	<div data-testid="dialog-overlay" {...props}>
-		{children}
-	</div>
-);
-
-export const MockDialogContent = ({
-	children,
-	...props
-}: MockComponentProps) => {
-	const context = React.useContext(DialogContext);
-	const contentRef = useRef<HTMLDivElement>(null);
-
-	// Handle Escape key
-	useEffect(() => {
-		if (!context?.open) {
-			return;
-		}
-
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				context?.setOpen(false);
-			}
-		};
-
-		document.addEventListener("keydown", handleKeyDown);
-		return () => document.removeEventListener("keydown", handleKeyDown);
-	}, [context]);
-
-	if (!context?.open) {
-		return null;
-	}
-
-	// Find title and description IDs from children
-	const titleId = "dialog-title";
-	const descriptionId = "dialog-description";
-
-	return (
-		<div
-			aria-describedby={descriptionId}
-			aria-labelledby={titleId}
-			aria-modal="true"
-			data-testid="dialog-content"
-			ref={contentRef}
-			role="dialog"
-			{...props}
-		>
-			{children}
-		</div>
-	);
-};
-
 interface DialogCloseProps {
 	"aria-label"?: string;
 	asChild?: boolean;
@@ -379,21 +324,6 @@ export const MockDialogClose = ({
 
 	return <button {...closeProps}>{children}</button>;
 };
-
-export const MockDialogTitle = ({ children, ...props }: MockComponentProps) => (
-	<h2 data-testid="dialog-title" id="dialog-title" {...props}>
-		{children}
-	</h2>
-);
-
-export const MockDialogDescription = ({
-	children,
-	...props
-}: MockComponentProps) => (
-	<p data-testid="dialog-description" id="dialog-description" {...props}>
-		{children}
-	</p>
-);
 
 // Popover Mock (similar to Dialog)
 export const MockPopoverRoot = MockDialogRoot;

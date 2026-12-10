@@ -129,28 +129,6 @@ vi.mock("reactflow", () => {
 // Radix UI mocks
 // ============================================
 
-vi.mock("@radix-ui/react-dialog", async () => {
-	const mocks = await import("../mocks/radix-ui-mocks");
-	return {
-		Root: mocks.MockDialogRoot,
-		Trigger: mocks.MockDialogTrigger,
-		Portal: mocks.MockDialogPortal,
-		Overlay: mocks.MockDialogOverlay,
-		Content: mocks.MockDialogContent,
-		Close: mocks.MockDialogClose,
-		Title: mocks.MockDialogTitle,
-		Description: mocks.MockDialogDescription,
-		Dialog: mocks.MockDialogRoot,
-		DialogTrigger: mocks.MockDialogTrigger,
-		DialogPortal: mocks.MockDialogPortal,
-		DialogOverlay: mocks.MockDialogOverlay,
-		DialogContent: mocks.MockDialogContent,
-		DialogClose: mocks.MockDialogClose,
-		DialogTitle: mocks.MockDialogTitle,
-		DialogDescription: mocks.MockDialogDescription,
-	};
-});
-
 vi.mock("@radix-ui/react-tooltip", async () => {
 	const mocks = await import("../mocks/radix-ui-mocks");
 	return {

@@ -7,11 +7,6 @@ import {
 } from "@/src/__tests__/utils/test-utils";
 import { AssistantPanel } from "../assistant-panel";
 
-// The shared setup swaps Radix Dialog for a stub; focus and Escape need the real one.
-vi.mock("@radix-ui/react-dialog", () =>
-	vi.importActual("@radix-ui/react-dialog")
-);
-
 const chat = vi.hoisted(() => ({
 	state: {
 		messages: [] as unknown[],

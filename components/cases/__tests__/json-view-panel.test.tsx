@@ -6,13 +6,6 @@ import { toast } from "@/lib/toast";
 import useStore from "@/store/store";
 import JsonViewPanel from "../json-view-panel";
 
-// The repo-wide Radix Dialog mock (src/__tests__/setup/component-mocks.tsx)
-// closes on ANY Escape unconditionally — it doesn't implement Radix's real
-// onEscapeKeyDown/defaultPrevented contract. The full-screen Esc fix (round
-// 2) relies on exactly that contract, so this file needs the real
-// primitive to prove the wiring is correct, not a simplified stand-in.
-vi.unmock("@radix-ui/react-dialog");
-
 const ROOT_ID = "11111111-1111-4111-8111-111111111111";
 
 function sampleExport() {

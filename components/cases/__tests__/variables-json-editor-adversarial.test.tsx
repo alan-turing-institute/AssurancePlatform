@@ -16,8 +16,6 @@ import JsonViewPanel from "../json-view-panel";
  * applied; a flag of `false` is applied as the flag taken off.
  */
 
-vi.unmock("@radix-ui/react-dialog");
-
 // The editor and its validation are slow on a busy machine.
 vi.setConfig({ testTimeout: 20_000 });
 const WAIT = { timeout: 10_000 };

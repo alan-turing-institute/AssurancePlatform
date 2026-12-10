@@ -9,11 +9,6 @@ import { server } from "@/src/__tests__/mocks/server";
 import useStore from "@/store/store";
 import ActionButtons from "../action-buttons";
 
-// The shared setup swaps Radix Dialog for a stub; dismissal behaviour needs the real one.
-vi.mock("@radix-ui/react-dialog", () =>
-	vi.importActual("@radix-ui/react-dialog")
-);
-
 vi.mock("../case-settings-popover", () => ({
 	CaseSettingsPopover: () => null,
 }));

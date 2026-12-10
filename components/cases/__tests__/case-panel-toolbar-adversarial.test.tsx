@@ -254,10 +254,9 @@ describe("the case toolbar and case panels", () => {
 		const user = userEvent.setup();
 		toolbar();
 		await user.click(await screen.findByTestId(HEALTH_BUTTON_ID));
-		const dialog = await screen.findByRole("dialog");
-		expect(within(dialog).getByTestId("dialog-title")).toHaveTextContent(
-			"Evidence health"
-		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Evidence health",
+		});
 		expect(within(dialog).getByTestId("health-like-panel")).toHaveTextContent(
 			"case case-7"
 		);

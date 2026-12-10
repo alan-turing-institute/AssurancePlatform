@@ -107,7 +107,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-const content = () => screen.getByTestId("dialog-content");
+const content = () => screen.getByRole("dialog");
 
 describe("the element dialog's width", () => {
 	it("is narrow on Details, wide while a tab registered as wide is showing, and narrow again on Details", async () => {
@@ -163,7 +163,7 @@ describe("the element dialog's width", () => {
 				open={false}
 			/>
 		);
-		expect(screen.queryByTestId("dialog-content")).toBeNull();
+		expect(screen.queryByRole("dialog")).toBeNull();
 		view.rerender(
 			<NodeEditDialog
 				node={NODE}

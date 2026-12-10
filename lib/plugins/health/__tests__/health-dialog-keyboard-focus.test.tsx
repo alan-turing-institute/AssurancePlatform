@@ -9,11 +9,6 @@ import { render, screen, within } from "@/src/__tests__/utils/test-utils";
 import { HealthPanel } from "../health-panel";
 import { item, status } from "./health-test-data";
 
-// The suite-wide mock replaces the dialog with plain elements that handle
-// Escape on their own. This file runs the real component, since focus and key
-// handling are what it checks.
-vi.unmock("@radix-ui/react-dialog");
-
 vi.mock("@/hooks/use-case-events", () => ({
 	useCaseEvents: vi.fn(),
 }));
