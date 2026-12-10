@@ -56,7 +56,7 @@
       {
         "label": "Install Dependencies",
         "type": "shell",
-        "command": "pnpm install",
+        "command": "bun install",
         "group": "build",
         "presentation": {
           "echo": true,
@@ -69,7 +69,7 @@
       {
         "label": "Start Dev Server",
         "type": "shell",
-        "command": "pnpm run dev",
+        "command": "bun run dev",
         "group": "build",
         "presentation": {
           "echo": true,
@@ -83,7 +83,7 @@
       {
         "label": "Build",
         "type": "shell",
-        "command": "pnpm run build",
+        "command": "bun run build",
         "group": "build",
         "presentation": {
           "echo": true,
@@ -96,7 +96,7 @@
       {
         "label": "Lint",
         "type": "shell",
-        "command": "pnpm run lint",
+        "command": "bun run lint",
         "group": "build",
         "presentation": {
           "echo": true,
@@ -109,7 +109,7 @@
       {
         "label": "Format",
         "type": "shell",
-        "command": "pnpm run format",
+        "command": "bun run format",
         "group": "build",
         "presentation": {
           "echo": true,
@@ -135,7 +135,7 @@
       {
         "label": "Run Tests",
         "type": "shell",
-        "command": "pnpm test",
+        "command": "bun run test",
         "group": "test",
         "presentation": {
           "echo": true,
@@ -148,7 +148,7 @@
       {
         "label": "Run Tests with Coverage",
         "type": "shell",
-        "command": "pnpm test:coverage",
+        "command": "bun run test:coverage",
         "group": "test",
         "presentation": {
           "echo": true,

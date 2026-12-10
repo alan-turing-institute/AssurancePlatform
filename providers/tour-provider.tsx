@@ -32,7 +32,7 @@ interface TourProviderProps {
  * element, and directly set the pointer DOM element's inline style.
  * This bypasses Framer Motion entirely for the initial positioning.
  *
- * A pnpm patch (patches/nextstepjs.patch) also fixes this at the
+ * A package patch (patches/nextstepjs@2.3.0.patch) also fixes this at the
  * library level for when the dev server picks up the patched bundle.
  */
 function TourPointerFix({ steps }: { steps: Tour[] }) {

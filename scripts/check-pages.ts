@@ -1,4 +1,4 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bun x --no-install tsx
 /**
  * check-pages.ts — load a set of pages in a real browser and report whether
  * each one is fit to ship: HTTP status, page/console errors, layout shift,
@@ -8,8 +8,8 @@
  * cannot change data.
  *
  * Usage:
- *   pnpm exec tsx scripts/check-pages.ts --base-url <url> <path> [<path> ...]
- *   pnpm exec tsx scripts/check-pages.ts --base-url <url> --all
+ *   bun x --no-install tsx scripts/check-pages.ts --base-url <url> <path> [<path> ...]
+ *   bun x --no-install tsx scripts/check-pages.ts --base-url <url> --all
  *
  * Options:
  *   --base-url <url>        required
@@ -1382,7 +1382,7 @@ async function main() {
 	reportResults(results, skipped, args);
 }
 
-// ESM entry-point guard — runs main() when invoked directly (tsx/pnpm) but
+// ESM entry-point guard — runs main() when invoked directly (tsx) but
 // not when a unit test imports this module for its pure functions. Compares
 // against a file URL built with pathToFileURL rather than a template string,
 // since a path containing a space is not a valid URL when interpolated raw.
