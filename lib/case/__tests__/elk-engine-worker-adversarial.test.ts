@@ -17,7 +17,7 @@ import {
 	ELK_LAYOUT_CASE_NODES,
 	ELK_LAYOUT_CASE_POSITIONS,
 	positionsById,
-} from "@/src/__tests__/fixtures/elk-layout-case";
+} from "@/src/__tests__/fixtures/layout-engine-case";
 import type { ElkEngine } from "../elk-engine";
 import { engine as bundledEngine } from "../elk-engine-bundled";
 import { createWorkerEngine } from "../elk-engine-worker";

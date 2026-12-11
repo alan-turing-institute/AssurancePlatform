@@ -13,7 +13,7 @@ import {
 	ELK_LAYOUT_CASE_NODES,
 	ELK_LAYOUT_CASE_POSITIONS,
 	positionsById,
-} from "@/src/__tests__/fixtures/elk-layout-case";
+} from "@/src/__tests__/fixtures/layout-engine-case";
 
 const loaded: string[] = [];
 
