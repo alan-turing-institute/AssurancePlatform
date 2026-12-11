@@ -1,6 +1,7 @@
 import { readUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/cases/[id]/assistant/route";
+import { guardState } from "@/lib/models/guard-state";
 import {
 	eventStream,
 	type ReplyParts,
@@ -21,8 +22,9 @@ const state = vi.hoisted(() => ({
 	model: "gpt-6.1-sol",
 }));
 
-vi.mock("undici", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("undici")>();
+vi.mock("@/lib/models/real-undici", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@/lib/models/real-undici")>();
 	const { routeFetch: route } = await import(
 		"@/src/__tests__/utils/openai-responses-wire"
 	);
@@ -173,6 +175,9 @@ function inputOf(index: number): Item[] {
 }
 
 beforeEach(() => {
+	// The wire helper stands in for undici's fetch, so the guard's own start-up
+	// check cannot run against it; this test is about the requests after it.
+	guardState().verdict = Promise.resolve();
 	wire.reset();
 	state.connection = connection();
 	state.model = "gpt-6.1-sol";

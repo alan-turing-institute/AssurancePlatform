@@ -1,8 +1,15 @@
 import { lookup as systemLookup } from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
 import { isBlockedAddress } from "@/lib/models/address-checks";
+import { ensureGuardSelfCheck } from "@/lib/models/guard-self-check";
+import { guardState } from "@/lib/models/guard-state";
+import {
+	type BlockCheck,
+	createGuardedAgent,
+	GuardedFetchError,
+} from "@/lib/models/guarded-agent";
 import { listLocalOrigins } from "@/lib/models/local-addresses";
+import { type Agent, fetch as undiciFetch } from "@/lib/models/real-undici";
 
 /** The longest a whole exchange may take, streamed body included, when the caller sets no tighter limit. */
 const DEFAULT_TIMEOUT_MS = 600_000;
@@ -11,46 +18,12 @@ const DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_CAUSE_DEPTH = 5;
 const REDIRECT_REASON = "unexpected redirect";
 
-/**
- * One text for an address that was refused and for one that could not be
- * reached. A name that resolves to a private address and a name that does not
- * resolve at all must look the same to the person who typed it, or the
- * connection test would tell them which internal names exist.
- */
-export const NOT_REACHABLE_MESSAGE =
-	"The model address could not be reached or is not allowed.";
-
-const REASONS = {
-	"invalid-url": "The model address is not a valid URL.",
-	"unsupported-input": "Only a URL or a string can be fetched.",
-	"credentials-in-url":
-		"The model address must not contain a user name or password.",
-	"insecure-url": "The model address must use https.",
-	"blocked-address": NOT_REACHABLE_MESSAGE,
-	redirect: "The model server answered with a redirect, which is not followed.",
-	"response-too-large":
-		"The model server's response is larger than the allowed size.",
-	timeout: "The model server did not answer in time.",
-	"request-failed": NOT_REACHABLE_MESSAGE,
-	"invalid-response": "The model server's response could not be used.",
-} as const;
-
-export type GuardedFetchErrorCode = keyof typeof REASONS;
-
-/**
- * Why the guard refused or cut off a request. The message is fixed text for
- * the code and never includes the address, headers or body, so it is safe to
- * log and to show.
- */
-export class GuardedFetchError extends Error {
-	readonly code: GuardedFetchErrorCode;
-
-	constructor(code: GuardedFetchErrorCode) {
-		super(REASONS[code]);
-		this.name = "GuardedFetchError";
-		this.code = code;
-	}
-}
+export {
+	createGuardedAgent,
+	GuardedFetchError,
+	type GuardedFetchErrorCode,
+	NOT_REACHABLE_MESSAGE,
+} from "@/lib/models/guarded-agent";
 
 export interface GuardedFetchOptions {
 	/** Replaces the system resolver, so tests need no real DNS. */
@@ -73,51 +46,7 @@ const fetchThrough = undiciFetch as unknown as (
 	init: RequestInit & { dispatcher: Agent }
 ) => Promise<Response>;
 
-type BlockCheck = (address: string) => boolean;
-
 const allowEverything: BlockCheck = () => false;
-
-/**
- * Wraps a resolver so that it resolves every address of a name once and
- * refuses the connection when any of them is blocked. The connection is made
- * to the addresses this returns, so a second DNS answer cannot redirect it.
- */
-function createCheckedLookup(
-	resolve: LookupFunction,
-	isBlocked: BlockCheck = isBlockedAddress
-): LookupFunction {
-	return (hostname, options, callback) => {
-		resolve(hostname, { ...options, all: true }, (error, resolved, family) => {
-			if (error) {
-				callback(error, []);
-				return;
-			}
-			const addresses = Array.isArray(resolved)
-				? resolved
-				: [{ address: resolved, family: family ?? 0 }];
-			const [first] = addresses;
-			if (!first || addresses.some(({ address }) => isBlocked(address))) {
-				callback(new GuardedFetchError("blocked-address"), []);
-				return;
-			}
-			if (options.all === true) {
-				callback(null, addresses);
-			} else {
-				callback(null, first.address, first.family);
-			}
-		});
-	};
-}
-
-/** An undici Agent whose every connection goes to an address that `createCheckedLookup` approved. */
-export function createGuardedAgent(
-	resolve: LookupFunction,
-	isBlocked: BlockCheck = isBlockedAddress
-): Agent {
-	return new Agent({
-		connect: { lookup: createCheckedLookup(resolve, isBlocked) },
-	});
-}
 
 /**
  * Ends an agent once, either by letting it finish what it has (`close`) or by
@@ -283,6 +212,18 @@ export async function guardedFetch(
 	init?: RequestInit,
 	options: GuardedFetchOptions = {}
 ): Promise<Response> {
+	// The self-check normally ran at start-up. When it has not, the first
+	// request runs it here, and every request waits for it. Every address is
+	// refused once the check has found that the guard does not work, or when
+	// the check could not be run.
+	try {
+		await ensureGuardSelfCheck();
+	} catch {
+		guardState().disabled = true;
+	}
+	if (guardState().disabled) {
+		throw new GuardedFetchError("guard-unavailable");
+	}
 	const url = parseUrl(input);
 	const isListed = listLocalOrigins().includes(url.origin);
 	if (!isListed) {
