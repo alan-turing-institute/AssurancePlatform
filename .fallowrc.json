@@ -44,6 +44,7 @@
     "@tailwindcss/postcss",
     "postcss",
     "@prisma/client-runtime-utils",
+    "prisma",
     "axe-core",
     "conventional-changelog-conventionalcommits",
     "@radix-ui/react-menu",

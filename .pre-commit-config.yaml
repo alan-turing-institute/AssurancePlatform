@@ -27,7 +27,7 @@ repos:
         entry: bash -c 'uv tool run --from detect-secrets detect-secrets-hook --baseline .secrets.baseline "$@"' --
         language: system
         files: '.*'
-        exclude: '(\.secrets\.baseline|pnpm-lock\.yaml|\.beads/)$'
+        exclude: '(\.secrets\.baseline|bun\.lock|\.beads/)$'
 
   # Frontend linting and formatting with Biome/Ultracite (staged files only)
   - repo: local

@@ -107,6 +107,7 @@
     "next-themes": "^0.4.6",
     "nextstepjs": "^2.3.0",
     "pg": "^8.23.0",
+    "prisma": "^7.10.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-dropzone": "^15.0.0",
@@ -154,7 +155,6 @@
     "jsdom": "^28.1.0",
     "msw": "^2.15.0",
     "postcss": "^8.5.28",
-    "prisma": "^7.10.0",
     "prisma-dbml-generator": "^0.12.0",
     "semantic-release": "^25.0.9",
     "tailwindcss": "^4.3.3",
@@ -166,48 +166,51 @@
     "vitest-axe": "^0.1.0",
     "yaml": "^2.9.1"
   },
-  "packageManager": "pnpm@10.28.0",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "node": ">=20 <23",
-    "pnpm": ">=10"
+    "node": ">=20 <23"
   },
-  "pnpm": {
-    "overrides": {
-      "glob": ">=10.5.0",
-      "effect": ">=3.22.1 <4",
-      "dompurify": ">=3.4.17 <4",
-      "jws": ">=3.2.3",
-      "vite": ">=7.3.5 <8",
-      "hono": ">=4.11.10",
-      "valibot": ">=1.2.0",
-      "@babel/runtime": ">=7.26.10 <8",
-      "js-yaml": ">=4.3.2 <6",
-      "next-openapi-gen>js-yaml": ">=4.3.2 <5",
-      "cross-spawn": ">=7.0.5",
-      "minimatch": ">=10.2.3",
-      "@isaacs/brace-expansion": ">=5.0.1",
-      "brace-expansion": ">=5.0.9 <6",
-      "tmp": ">=0.2.4",
-      "lodash": ">=4.17.23",
-      "lodash-es": ">=4.17.23",
-      "qs": ">=6.14.2",
-      "markdown-it": ">=14.1.1",
-      "rollup": ">=4.59.0",
-      "@hono/node-server": ">=1.19.10",
-      "@react-pdf/render": "4.5.1",
-      "@react-pdf/layout": "4.6.1",
-      "@react-pdf/textkit": "6.3.0",
-      "sharp": ">=0.35.5 <0.36",
-      "fast-uri": ">=3.1.6 <4",
-      "postcss": ">=8.5.23 <9",
-      "postcss>nanoid": ">=3.3.18 <4",
-      "browserslist": ">=4.28.7 <5",
-      "fast-xml-parser": ">=5.10.1 <6",
-      "mysql2": ">=3.23.1 <4"
+  "trustedDependencies": [
+    "argon2"
+  ],
+  "overrides": {
+    "glob": ">=10.5.0",
+    "effect": ">=3.22.1 <4",
+    "dompurify": ">=3.4.17 <4",
+    "jws": ">=3.2.3",
+    "vite": ">=7.3.5 <8",
+    "hono": ">=4.11.10",
+    "valibot": ">=1.2.0",
+    "@babel/runtime": ">=7.26.10 <8",
+    "js-yaml": ">=4.3.2 <6",
+    "next-openapi-gen": {
+      "js-yaml": ">=4.3.2 <5"
     },
-    "patchedDependencies": {
-      "nextstepjs@2.3.0": "patches/nextstepjs@2.3.0.patch"
+    "cross-spawn": ">=7.0.5",
+    "minimatch": ">=10.2.3",
+    "@isaacs/brace-expansion": ">=5.0.1",
+    "brace-expansion": ">=5.0.9 <6",
+    "tmp": ">=0.2.4",
+    "lodash": ">=4.17.23",
+    "lodash-es": ">=4.17.23",
+    "qs": ">=6.14.2",
+    "markdown-it": ">=14.1.1",
+    "rollup": ">=4.59.0",
+    "@hono/node-server": ">=1.19.10",
+    "@react-pdf/render": "4.5.1",
+    "@react-pdf/layout": "4.6.1",
+    "@react-pdf/textkit": "6.3.0",
+    "sharp": ">=0.35.5 <0.36",
+    "fast-uri": ">=3.1.6 <4",
+    "postcss": {
+      ".": ">=8.5.23 <9",
+      "nanoid": ">=3.3.18 <4"
     },
-    "ignorePatchFailures": false
+    "browserslist": ">=4.28.7 <5",
+    "fast-xml-parser": ">=5.10.1 <6",
+    "mysql2": ">=3.23.1 <4"
+  },
+  "patchedDependencies": {
+    "nextstepjs@2.3.0": "patches/nextstepjs@2.3.0.patch"
   }
 }

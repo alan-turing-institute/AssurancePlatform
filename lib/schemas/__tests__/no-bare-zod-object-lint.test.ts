@@ -61,7 +61,7 @@ function deleteProbe(filePath: string): void {
 afterEach(() => {
 	// Belt-and-braces — each it() already cleans up in its own finally, but
 	// a failed assertion between write and finally must not leave a probe
-	// file behind for the next `pnpm lint`/test run to trip over.
+	// file behind for the next `bun run lint`/test run to trip over.
 	deleteProbe(BAD_PROBE_PATH);
 	deleteProbe(GOOD_PROBE_PATH);
 });

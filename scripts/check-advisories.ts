@@ -1,12 +1,15 @@
-#!/usr/bin/env -S pnpm exec tsx
+#!/usr/bin/env -S bun x --no-install tsx
 /**
- * check-advisories.ts — fail when `pnpm audit` reports a high or critical
+ * check-advisories.ts — fail when `bun audit` reports a high or critical
  * advisory that is not in .advisory-baseline.json, or when a baseline entry
  * has expired. It audits twice, once for everything and once with --prod, so
  * a "dev" entry cannot accept the same advisory when it reaches production.
+ * Bun's production audit follows a package's dependencies but not an optional
+ * peer that only a development dependency satisfies, so a package reached that
+ * way counts as development.
  *
  * Usage:
- *   pnpm exec tsx scripts/check-advisories.ts [--baseline <file>]
+ *   bun x --no-install tsx scripts/check-advisories.ts [--baseline <file>]
  *
  * Needs the network (the audit queries the registry), so it runs in CI on
  * pull requests and is not part of the pre-push hook. A baseline entry is
@@ -16,8 +19,16 @@
  * the entry is re-accepted. An entry no longer reported by the audit is a
  * warning, not a failure, so the file can be pruned in its own change.
  *
- * Fails closed: output that is missing, is not JSON or lacks an `advisories`
- * object is an error, never a pass.
+ * The audit report is an object keyed by package name; each value lists that
+ * package's advisories with a numeric `id`, a GitHub advisory `url` ending in
+ * the GHSA id, a `severity` and the affected `vulnerable_versions`. A project
+ * with no findings prints `{}`.
+ *
+ * Fails closed: output that is missing, is not JSON, is not an object of
+ * advisory lists, holds an advisory without a GHSA id in its url or with a
+ * severity other than info, low, moderate, high or critical, or comes from a
+ * Bun run that exited non-zero with no advisory entries, is an error, never a
+ * pass.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -52,6 +63,13 @@ export interface Evaluation {
 }
 
 const SEVERITY_RANK: Record<string, number> = { high: 1, critical: 2 };
+const KNOWN_SEVERITIES = new Set([
+	"info",
+	"low",
+	"moderate",
+	"high",
+	"critical",
+]);
 
 export class AdvisoryCheckError extends Error {}
 
@@ -59,7 +77,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Reads the high and critical advisories out of `pnpm audit --json` output. */
+const GHSA_IN_URL = /\/(GHSA(?:-[0-9a-z]{4}){3})\/?$/;
+
+/** Reads the high and critical advisories out of `bun audit --json` output. */
 export function parseAuditOutput(text: string): Advisory[] {
 	if (text.trim() === "") {
 		throw new AdvisoryCheckError("The audit produced no output.");
@@ -70,33 +90,43 @@ export function parseAuditOutput(text: string): Advisory[] {
 	} catch {
 		throw new AdvisoryCheckError("The audit output is not valid JSON.");
 	}
-	if (!(isRecord(parsed) && isRecord(parsed.advisories))) {
+	if (!isRecord(parsed)) {
 		throw new AdvisoryCheckError(
-			"The audit output has no advisories object, so it cannot be trusted."
+			"The audit output is not an object of advisory lists, so it cannot be trusted."
 		);
 	}
 	const found: Advisory[] = [];
-	for (const raw of Object.values(parsed.advisories)) {
-		if (!isRecord(raw)) {
+	for (const [name, list] of Object.entries(parsed)) {
+		if (!Array.isArray(list)) {
 			throw new AdvisoryCheckError("The audit output holds a malformed entry.");
 		}
-		const ghsa = raw.github_advisory_id;
-		const severity = raw.severity;
-		const name = raw.module_name;
-		if (
-			typeof ghsa !== "string" ||
-			typeof severity !== "string" ||
-			typeof name !== "string"
-		) {
-			throw new AdvisoryCheckError(
-				"The audit output holds an entry without an id, severity or package."
-			);
-		}
-		if (BLOCKING_SEVERITIES.has(severity)) {
-			found.push({ ghsa, package: name, severity });
+		for (const raw of list) {
+			const advisory = readAdvisory(raw, name);
+			if (BLOCKING_SEVERITIES.has(advisory.severity)) {
+				found.push(advisory);
+			}
 		}
 	}
 	return mergeReports(found);
+}
+
+function readAdvisory(raw: unknown, name: string): Advisory {
+	if (!isRecord(raw)) {
+		throw new AdvisoryCheckError("The audit output holds a malformed entry.");
+	}
+	const url = raw.url;
+	const ghsa = typeof url === "string" ? GHSA_IN_URL.exec(url)?.[1] : undefined;
+	if (ghsa === undefined || typeof raw.severity !== "string") {
+		throw new AdvisoryCheckError(
+			"The audit output holds an entry without an id, severity or package."
+		);
+	}
+	if (!KNOWN_SEVERITIES.has(raw.severity)) {
+		throw new AdvisoryCheckError(
+			`The audit output holds an entry with an unknown severity "${raw.severity}".`
+		);
+	}
+	return { ghsa, package: name, severity: raw.severity };
 }
 
 const REQUIRED_KEYS = [
@@ -194,7 +224,7 @@ function checkEntry(
 
 /**
  * Compares the reported advisories with the baseline as of `today`.
- * `production` holds the advisories that `pnpm audit --prod` reports; each one
+ * `production` holds the advisories that `bun audit --prod` reports; each one
  * needs an entry with scope "prod", because a "dev" entry only covers a
  * development-only copy of the package.
  */
@@ -233,22 +263,51 @@ export function evaluate(
 	return { failures, warnings };
 }
 
+function reportHasEntries(text: string): boolean {
+	try {
+		const parsed: unknown = JSON.parse(text);
+		return (
+			isRecord(parsed) &&
+			Object.values(parsed).some(
+				(list) => Array.isArray(list) && list.length > 0
+			)
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Returns the audit output, or throws when Bun failed. `bun audit` exits
+ * non-zero when it finds advisories, so a non-zero exit with entries in the
+ * report is the normal case; a non-zero exit with no entries is a failed run.
+ */
+export function usableAuditOutput(
+	status: number | null,
+	stdout: string
+): string {
+	if (status !== 0 && !reportHasEntries(stdout)) {
+		throw new AdvisoryCheckError(
+			`bun audit exited with ${status === null ? "a signal" : `status ${status}`} and reported no advisories.`
+		);
+	}
+	return stdout;
+}
+
 function runAudit(productionOnly: boolean): string {
-	// `pnpm audit` exits non-zero when it finds anything, so the exit code says
-	// nothing about whether the output is usable; the parser decides that.
 	const args = productionOnly
 		? ["audit", "--prod", "--json"]
 		: ["audit", "--json"];
-	const result = spawnSync("pnpm", args, {
+	const result = spawnSync("bun", args, {
 		encoding: "utf8",
 		maxBuffer: MAX_AUDIT_OUTPUT_BYTES,
 	});
 	if (result.error) {
 		throw new AdvisoryCheckError(
-			`Could not run pnpm audit: ${result.error.message}`
+			`Could not run bun audit: ${result.error.message}`
 		);
 	}
-	return result.stdout;
+	return usableAuditOutput(result.status, result.stdout);
 }
 
 /** Runs the check and returns the process exit code. */

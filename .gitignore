@@ -169,16 +169,13 @@ src/generated/prisma/
 prisma/scripts/duplicate-user-notifications.json
 prisma/seed/.credentials
 
-# npm/yarn/pnpm
+# npm/yarn
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
 .pnp.js
 .pnp
 .yarn/install-state.gz
-.pnpm-store/
-.pnpm-debug.log*
 
 # misc
 *.pem

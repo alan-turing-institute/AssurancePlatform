@@ -25,17 +25,17 @@ name: Build
 # does not already carry:
 #
 #   git checkout staging && git pull
-#   pnpm install --frozen-lockfile
+#   bun install --frozen-lockfile
 #   DATABASE_URL="postgresql://fallow:fallow@localhost:5432/fallow" \
 #     npx prisma generate --schema prisma/schema.prisma
 #
-#   # Unit coverage (same command/env as pnpm test:coverage:check)
-#   COVERAGE=true pnpm exec vitest run --coverage
+#   # Unit coverage (same command/env as bun run test:coverage:check)
+#   COVERAGE=true bun x --no-install vitest run --coverage
 #
 #   # Integration coverage — needs a real Postgres; see build.yaml's
 #   # `integration` job for the service-container env vars (DATABASE_URL,
 #   # tea_test/tea_dev) if running this outside CI.
-#   COVERAGE=true pnpm exec vitest run --config vitest.workspace.ts \
+#   COVERAGE=true bun x --no-install vitest run --config vitest.workspace.ts \
 #     --project integration --coverage \
 #     --coverage.reportsDirectory=coverage-integration
 #
@@ -50,11 +50,11 @@ name: Build
 #   cp coverage-integration/coverage-final.json coverage-merge-input/integration.json
 #   # <run the sanitize node -e script from the "Merge unit + integration
 #   # coverage" step here, against both files in coverage-merge-input/>
-#   npx -y nyc merge coverage-merge-input coverage-merged/coverage-final.json
+#   bun x nyc merge coverage-merge-input coverage-merged/coverage-final.json
 #
 #   # Save the baseline — identity mode, real merged coverage. This OVERWRITES
 #   # .fallow-baseline.health.json; review the diff before committing.
-#   npx -y fallow@3.20.0 health \
+#   bun x fallow@3.20.0 health \
 #     --coverage coverage-merged/coverage-final.json \
 #     --coverage-root /home/runner/work/AssurancePlatform/AssurancePlatform \
 #     --baseline-mode identity \
@@ -109,8 +109,8 @@ on:
       - "vitest.workspace.ts"
       - "package.json"
       - ".releaserc.json"
-      - "pnpm-lock.yaml"
-      - ".pnpmrc.json"
+      - "bun.lock"
+      - "bunfig.toml"
       - "Dockerfile"
       - ".dockerignore"
       - ".gitignore"
@@ -189,8 +189,8 @@ jobs:
               - "vitest.workspace.ts"
               - "package.json"
               - ".releaserc.json"
-              - "pnpm-lock.yaml"
-              - ".pnpmrc.json"
+              - "bun.lock"
+              - "bunfig.toml"
               - "Dockerfile"
               - ".dockerignore"
               - ".gitignore"
@@ -214,24 +214,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
-      - name: Setup Node.js with cache
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '20'
-          cache: 'pnpm'
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
+
+      - name: Check bun.lock is honoured
+        # A frozen install has been reported to accept a lock file that no
+        # longer matches package.json. Resolving again must leave the lock file
+        # exactly as committed.
+        run: |
+          bun install --lockfile-only
+          if ! git diff --exit-code -- bun.lock; then
+            echo "::error::bun.lock does not match package.json — run 'bun install' and commit the result."
+            exit 1
+          fi
 
       - name: Cache Prisma Client
         uses: actions/cache@v6
         id: prisma-cache-validate
         with:
           path: src/generated/prisma
-          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'pnpm-lock.yaml') }}
+          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'bun.lock') }}
 
       - name: Generate Prisma client
         if: steps.prisma-cache-validate.outputs.cache-hit != 'true'
@@ -241,7 +259,7 @@ jobs:
 
       - name: Run linter and type check (parallel)
         run: |
-          pnpm exec ultracite check &
+          bun run lint &
           LINT_PID=$!
           # The type check needs about 3.4 GB, more than Node's default heap
           # limit leaves on some runners. The setting is scoped to this command
@@ -262,7 +280,7 @@ jobs:
           # The step also fails when the summary line is missing, so a script
           # that exits 0 without checking anything cannot pass.
           status=0
-          pnpm exec tsx scripts/check-advisories.ts > "$RUNNER_TEMP/advisories.log" 2>&1 || status=$?
+          bun x --no-install tsx scripts/check-advisories.ts > "$RUNNER_TEMP/advisories.log" 2>&1 || status=$?
           cat "$RUNNER_TEMP/advisories.log"
           if ! grep -q 'high or critical advisories reported' "$RUNNER_TEMP/advisories.log"; then
             echo "::error::The advisory check printed no summary line."
@@ -271,14 +289,14 @@ jobs:
           exit "$status"
 
       - name: Check generated OpenAPI spec is up to date
-        # AGENTS.md requires `pnpm docs:generate` after documented route
+        # AGENTS.md requires `bun run docs:generate` after documented route
         # changes; nothing enforced that until now (AP-QA-008). Scoped to
         # public/openapi.json (next.openapi.json's outputFile) so unrelated
         # build side effects in this job can't trip it.
         run: |
-          pnpm docs:generate
+          bun run docs:generate
           if [ -n "$(git status --porcelain -- public/openapi.json)" ]; then
-            echo "::error::public/openapi.json is out of date — run 'pnpm docs:generate' and commit the result."
+            echo "::error::public/openapi.json is out of date — run 'bun run docs:generate' and commit the result."
             git diff -- public/openapi.json
             exit 1
           fi
@@ -351,24 +369,31 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
-      - name: Setup Node.js with cache
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '20'
-          cache: 'pnpm'
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Cache Prisma Client
         uses: actions/cache@v6
         id: prisma-cache-unit
         with:
           path: src/generated/prisma
-          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'pnpm-lock.yaml') }}
+          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'bun.lock') }}
 
       - name: Generate Prisma client
         if: steps.prisma-cache-unit.outputs.cache-hit != 'true'
@@ -384,7 +409,7 @@ jobs:
         # on the merged report instead. --coverage.reporter=json leaves out
         # the HTML report: nothing uploads it, and the blob carries the data.
         run: |
-          pnpm exec vitest run \
+          bun x --no-install vitest run \
             --coverage \
             --coverage.reporter=json \
             --shard=${{ matrix.shard }}/3 \
@@ -510,24 +535,31 @@ jobs:
           check shared_buffers 1GB
           check max_wal_size 4GB
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
-      - name: Setup Node.js with cache
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '20'
-          cache: 'pnpm'
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Cache Prisma Client
         uses: actions/cache@v6
         id: prisma-cache-integration
         with:
           path: src/generated/prisma
-          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'pnpm-lock.yaml') }}
+          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'bun.lock') }}
 
       - name: Generate Prisma client
         if: steps.prisma-cache-integration.outputs.cache-hit != 'true'
@@ -553,7 +585,7 @@ jobs:
         # writes coverage-final.json — the istanbul file the merge step and
         # fallow both consume). The suite migrates its own template database,
         # so this job runs no migrations of its own.
-        run: pnpm exec vitest run --config vitest.workspace.ts --project integration --coverage --coverage.reportsDirectory=coverage-integration
+        run: bun x --no-install vitest run --config vitest.workspace.ts --project integration --coverage --coverage.reportsDirectory=coverage-integration
         env:
           COVERAGE: "true"
 
@@ -632,24 +664,31 @@ jobs:
           check shared_buffers 1GB
           check max_wal_size 4GB
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
-      - name: Setup Node.js with cache
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '20'
-          cache: 'pnpm'
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Cache Prisma Client
         uses: actions/cache@v6
         id: prisma-cache-e2e
         with:
           path: src/generated/prisma
-          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'pnpm-lock.yaml') }}
+          key: prisma-${{ runner.os }}-${{ hashFiles('prisma/schema.prisma', 'bun.lock') }}
 
       - name: Generate Prisma client
         if: steps.prisma-cache-e2e.outputs.cache-hit != 'true'
@@ -670,7 +709,7 @@ jobs:
         run: |
           # next build type-checks the whole project, which needs more than
           # Node's default heap limit leaves on some runners.
-          NODE_OPTIONS=--max-old-space-size=6144 pnpm build
+          NODE_OPTIONS=--max-old-space-size=6144 bun run build
           cp -r public .next/standalone/public
           cp -r .next/static .next/standalone/.next/static
 
@@ -679,18 +718,18 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
+        run: bun x --no-install playwright install --with-deps chromium
 
       - name: Install Playwright system deps (cache hit)
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+        run: bun x --no-install playwright install-deps chromium
 
       - name: Run E2E tests
-        run: pnpm exec playwright test
+        run: bun x --no-install playwright test
 
       - name: Check every page loads
         # Reuses the storage state e2e's "setup" project (auth.setup.ts) wrote
@@ -721,7 +760,7 @@ jobs:
           done
           curl -sf -o /dev/null http://localhost:3000/ || { echo "::error::standalone server did not become ready within 120 s"; exit 1; }
 
-          pnpm exec tsx scripts/check-pages.ts \
+          bun x --no-install tsx scripts/check-pages.ts \
             --base-url http://localhost:3000 \
             --all \
             --storage-state e2e/.auth/chris.json \
@@ -810,17 +849,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
-      - name: Setup Node.js with cache
+      - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '20'
-          cache: 'pnpm'
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Download unit test blob reports
         uses: actions/download-artifact@v8
@@ -853,9 +899,9 @@ jobs:
         # Enforces the vitest.config.ts coverage ratchet (statements/branches/
         # functions/lines) on the full unit suite, from the merged shard
         # reports; fails the job on breach. Writes the unit coverage-final.json
-        # the next step consumes. Local `pnpm test` stays coverage-optional
+        # the next step consumes. Local `bun run test` stays coverage-optional
         # for a fast inner loop.
-        run: pnpm exec vitest run --merge-reports=vitest-blob --coverage
+        run: bun x --no-install vitest run --merge-reports=vitest-blob --coverage
         env:
           COVERAGE: "true"
 
@@ -931,7 +977,7 @@ jobs:
             sanitize("coverage-merge-input/integration.json");
           '
 
-          npx -y nyc merge coverage-merge-input coverage-merged/coverage-final.json
+          bun x nyc merge coverage-merge-input coverage-merged/coverage-final.json
           if [ ! -s coverage-merged/coverage-final.json ]; then
             echo "::error::nyc merge produced an empty or missing coverage-merged/coverage-final.json"
             exit 1
@@ -1053,8 +1099,8 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     # Same limit as the E2E job. The audit itself takes seconds; the
-    # budget is for the npm registry, which this job hits twice (pnpm
-    # setup, then `npx fallow`) with no cache, and which can be slow
+    # budget is for the npm registry, which this job hits twice (the Bun
+    # install, then `bun x fallow`) with no cache, and which can be slow
     # enough to exceed a 10-minute cap on its own.
     timeout-minutes: 20
     permissions:
@@ -1089,22 +1135,30 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup pnpm
+      - name: Setup Bun
         if: needs.test.result == 'success' && !(github.head_ref == 'staging' && github.base_ref == 'main')
-        uses: pnpm/action-setup@v6
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
 
       - name: Setup Node.js
         if: needs.test.result == 'success' && !(github.head_ref == 'staging' && github.base_ref == 'main')
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: "pnpm"
+
+      - name: Cache Bun packages
+        if: needs.test.result == 'success' && !(github.head_ref == 'staging' && github.base_ref == 'main')
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install dependencies
         # Needed so fallow can resolve real imports (notably the generated
         # Prisma client below); --frozen-lockfile never mutates the lockfile.
         if: needs.test.result == 'success' && !(github.head_ref == 'staging' && github.base_ref == 'main')
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       - name: Generate Prisma client
         # discover-service.ts / dev-seed.ts import the generated client
@@ -1130,7 +1184,7 @@ jobs:
         if: needs.test.result == 'success' && !(github.head_ref == 'staging' && github.base_ref == 'main')
         run: |
           set +e
-          npx -y fallow@3.20.0 audit \
+          bun x fallow@3.20.0 audit \
             --changed-since "origin/${{ github.base_ref }}" \
             --coverage coverage-merged/coverage-final.json \
             --health-baseline .fallow-baseline.health.json \

@@ -23,7 +23,7 @@ before_dirty="$(git diff --name-only)"
 echo "[pre-push] Regenerating Prisma client..."
 # A placeholder DATABASE_URL is enough: generation reads the schema and does
 # not connect to a database, so this does not require Postgres to be running.
-if ! DATABASE_URL="postgresql://prepush:prepush@localhost:5432/prepush" pnpm exec prisma generate --schema=prisma/schema.prisma; then
+if ! DATABASE_URL="postgresql://prepush:prepush@localhost:5432/prepush" bun x --no-install prisma generate --schema=prisma/schema.prisma; then
   echo "[pre-push] ✗ prisma generate failed" >&2
   echo "[pre-push] Blocked: fix the errors above before pushing." >&2
   echo "[pre-push] (Emergency bypass: git push --no-verify — CI will still gate.)" >&2
@@ -46,11 +46,11 @@ fi
 
 echo "[pre-push] Running lint + typecheck..."
 fail=0
-if ! pnpm lint; then
+if ! bun run lint; then
   echo "[pre-push] ✗ lint failed" >&2
   fail=1
 fi
-if ! pnpm typecheck; then
+if ! bun run typecheck; then
   echo "[pre-push] ✗ typecheck failed" >&2
   fail=1
 fi

@@ -2,20 +2,23 @@
 #
 # Local development image for docker-compose.local.yml.
 #
-# Multi-stage on purpose: `pnpm build` (and its docs + Next.js compile,
+# Multi-stage on purpose: `bun run build` (and its docs + Next.js compile,
 # measured at ~12.7GB peak RSS on a clean build) now runs during `docker
 # build`, which is a separate BuildKit process NOT subject to the compose
 # service's `mem_limit`. Only the running server is memory-capped at runtime.
-# This replaces the previous design, which ran `pnpm run build` inside the
-# running container's `command:` — sharing its cgroup with `mem_limit` and
-# getting OOM-killed (exit 137) at 6g.
+# Running the build inside the running container's `command:` would share its
+# cgroup with `mem_limit` and get OOM-killed (exit 137) at 6g.
 #
 # Rebuild after every source change:
 #   docker compose -f docker-compose.local.yml up -d --build
 # Docker's layer cache keys the rebuild to file content (the `COPY . .` layer
 # below): unchanged source -> cached, near-instant `--build`; changed source
-# -> that layer and everything after it (prisma generate, pnpm build) reruns.
+# -> that layer and everything after it (prisma generate, bun run build) reruns.
 # There is no BUILD_ID-existence check to silently go stale.
+
+# The musl (Alpine) build of Bun, pinned to the version in package.json's
+# packageManager. Only the build stages use it; the runner stage runs Node.
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
 
 FROM node:20-alpine AS deps
 
@@ -23,11 +26,12 @@ RUN apk add --no-cache libc6-compat python3 make g++
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml ./
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+COPY package.json bun.lock bunfig.toml ./
 COPY patches/ ./patches/
 
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    corepack enable pnpm && pnpm i --frozen-lockfile
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 
 FROM node:20-alpine AS builder
 
@@ -35,6 +39,7 @@ RUN apk add --no-cache libc6-compat python3 make g++
 
 WORKDIR /app
 
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
@@ -44,8 +49,8 @@ COPY . .
 ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder"
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 
-RUN npx prisma generate --schema=prisma/schema.prisma
-RUN corepack enable pnpm && pnpm build
+RUN bun x --no-install prisma generate --schema=prisma/schema.prisma
+RUN bun run build
 
 FROM node:20-alpine AS runner
 

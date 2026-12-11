@@ -8,7 +8,7 @@ import { INTEGRATION_TEST_WORKER_COUNT } from "./src/__tests__/scripts/test-db-c
  * - unit: jsdom environment for component and utility tests
  * - integration: node environment for DB integration tests
  *
- * Run a specific project: pnpm exec vitest --project integration --run
+ * Run a specific project: bun x --no-install vitest --project integration --run
  */
 export default defineConfig({
 	plugins: [react()],
