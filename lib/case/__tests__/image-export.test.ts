@@ -2,7 +2,16 @@ import { saveAs } from "file-saver";
 import { toPng, toSvg } from "html-to-image";
 import type { Edge, Node } from "reactflow";
 import { getNodesBounds, getViewportForBounds } from "reactflow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { getElkEngine } from "@/lib/case/elk-engine";
 import { type LogEntry, resetLogSink, setLogSink } from "@/lib/logger";
 import {
 	canvasBlock,
@@ -122,6 +131,11 @@ function pictureOptions() {
 function at(year: number, month: number, day: number, h: number, m: number) {
 	vi.setSystemTime(new Date(year, month - 1, day, h, m));
 }
+
+// The layout engine loads on first use; load it before the fake clock starts so the export's waits do not run out first.
+beforeAll(async () => {
+	await getElkEngine();
+});
 
 beforeEach(() => {
 	useExportClock();
