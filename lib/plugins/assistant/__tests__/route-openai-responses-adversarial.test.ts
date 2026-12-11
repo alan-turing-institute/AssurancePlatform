@@ -21,8 +21,9 @@ const state = vi.hoisted(() => ({
 	model: "gpt-6.1-sol",
 }));
 
-vi.mock("undici", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("undici")>();
+vi.mock("@/lib/models/real-undici", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@/lib/models/real-undici")>();
 	const { routeFetch: route } = await import(
 		"@/src/__tests__/utils/openai-responses-wire"
 	);

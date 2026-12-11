@@ -36,8 +36,9 @@ import { type ModelServer, sendJson, startModelServer } from "./model-server";
  * other types.
  */
 
-vi.mock("undici", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("undici")>();
+vi.mock("@/lib/models/real-undici", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@/lib/models/real-undici")>();
 	const { routeFetch } = await import(
 		"@/src/__tests__/utils/openai-responses-wire"
 	);

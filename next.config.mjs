@@ -11,9 +11,12 @@ const nextConfig = {
 	output: process.env.NODE_ENV === "development" ? undefined : "standalone",
 	// undici is loaded at run time from node_modules instead of being bundled,
 	// so the address-checking connection in lib/models/guarded-fetch.ts uses the
-	// installed package and the standalone output traces it into its own
-	// node_modules.
+	// installed package.
 	serverExternalPackages: ["undici"],
+	// lib/models/real-undici.ts loads undici by a file path computed at run
+	// time, which the build's file tracing cannot see, so the package is named
+	// here to put it in the standalone output's own node_modules.
+	outputFileTracingIncludes: { "/**": ["./node_modules/undici/**/*"] },
 	// Stops `next dev` writing an agent-rules block into AGENTS.md when an AI
 	// agent runs it.
 	agentRules: false,

@@ -1,8 +1,9 @@
 import { lookup as systemLookup } from "node:dns";
 import { isIP, type LookupFunction } from "node:net";
-import { Agent, fetch as undiciFetch } from "undici";
 import { isBlockedAddress } from "@/lib/models/address-checks";
+import { guardState } from "@/lib/models/guard-state";
 import { listLocalOrigins } from "@/lib/models/local-addresses";
+import { Agent, fetch as undiciFetch } from "@/lib/models/real-undici";
 
 /** The longest a whole exchange may take, streamed body included, when the caller sets no tighter limit. */
 const DEFAULT_TIMEOUT_MS = 600_000;
@@ -32,6 +33,7 @@ const REASONS = {
 		"The model server's response is larger than the allowed size.",
 	timeout: "The model server did not answer in time.",
 	"request-failed": NOT_REACHABLE_MESSAGE,
+	"guard-unavailable": NOT_REACHABLE_MESSAGE,
 	"invalid-response": "The model server's response could not be used.",
 } as const;
 
@@ -283,6 +285,12 @@ export async function guardedFetch(
 	init?: RequestInit,
 	options: GuardedFetchOptions = {}
 ): Promise<Response> {
+	// Waits for the start-up self-check if it is still running, and refuses
+	// every address once it has found that the guard does not work.
+	await guardState().verdict;
+	if (guardState().disabled) {
+		throw new GuardedFetchError("guard-unavailable");
+	}
 	const url = parseUrl(input);
 	const isListed = listLocalOrigins().includes(url.origin);
 	if (!isListed) {

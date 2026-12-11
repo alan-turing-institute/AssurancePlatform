@@ -4,7 +4,6 @@ import {
 	type LookupFunction,
 	setDefaultAutoSelectFamily,
 } from "node:net";
-import { fetch as undiciFetch } from "undici";
 import {
 	afterAll,
 	afterEach,
@@ -15,6 +14,7 @@ import {
 	it,
 	vi,
 } from "vitest";
+import { fetch as undiciFetch } from "@/lib/models/real-undici";
 import {
 	createGuardedAgent,
 	GuardedFetchError,
