@@ -7,7 +7,7 @@ import committedSchema from "../json-schema-v1.1.json";
  * never hand-maintained. This fails whenever the committed file and a
  * fresh regeneration disagree — a hand-edit of the JSON file, or a change
  * to CaseExportNestedSchema (or anything it references) that nobody ran
- * `pnpm schema:generate` for afterwards.
+ * `bun run schema:generate` for afterwards.
  */
 describe("json-schema-v1.1.json drift", () => {
 	it("matches a fresh generation from CaseExportNestedSchema", () => {

@@ -10,10 +10,11 @@ import TourCard from "@/components/tour/tour-card";
 
 // Regression coverage for AP-QA-009: `patches/nextstepjs@2.3.0.patch` adds a
 // pointer-position recalculation to nextstepjs's internal `nextStep`/
-// `prevStep`. A patch that fails to apply is not fatal to `pnpm install`
-// (it warns and exits 0), so the only thing that reliably catches a silently
-// unapplied patch is checking the installed dist directly — the same check
-// the finding's own reproduction command uses.
+// `prevStep`. `bun install` fails when the patch does not apply, but an
+// install made before the patch existed or changed keeps the unpatched file,
+// so checking the installed dist directly is the check that catches an
+// unapplied patch — the same check the finding's own reproduction command
+// uses.
 //
 // The click-driven assertion below documents the user-observable behaviour
 // the patch targets (the pointer follows the tour to its next target); it
@@ -96,8 +97,8 @@ describe("nextstepjs pointer recalculation (AP-QA-009)", () => {
 
 	it("the nextstepjs patch is applied to the installed package", async () => {
 		// Fails immediately if patches/nextstepjs@2.3.0.patch silently failed
-		// to apply (pnpm warns but exits 0 in that case — this is the gap
-		// AP-QA-009 closes).
+		// to apply to the installed package (this is the gap AP-QA-009
+		// closes).
 		const packageEntry = fileURLToPath(await import.meta.resolve("nextstepjs"));
 		const nextStepReactPath = join(dirname(packageEntry), "NextStepReact.js");
 		const dist = readFileSync(nextStepReactPath, "utf8");

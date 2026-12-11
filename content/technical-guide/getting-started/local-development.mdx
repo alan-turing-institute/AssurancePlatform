@@ -9,11 +9,13 @@ You can run the application on your host while PostgreSQL runs locally or in the
 
 ## Prerequisites and configuration
 
-Use Node 20 from `.nvmrc`. `package.json` accepts Node `>=20 <23` and pnpm `>=10`. Install the package manager version named in `package.json`, then install dependencies:
+Use Node 20 from `.nvmrc`. `package.json` accepts Node `>=20 <23`. CI installs the Bun version named in `package.json` as `packageManager`; Bun does not enforce that locally, so install the same version, then install dependencies:
 
 ```bash
-pnpm install
+bun install
 ```
+
+Bun installs the packages and runs the package scripts, and Node runs the tests, the build and the application. Run scripts with `bun run <script>`: `bun test` starts Bun's own test runner, not the project's Vitest suite.
 
 The package `prepare` script activates `.githooks/` as the local Git hooks path.
 
@@ -25,9 +27,9 @@ Start PostgreSQL, generate the Prisma client, apply the checked-in SQL migration
 
 ```bash
 docker compose -f docker-compose.local.yml up -d postgres
-pnpm exec prisma generate
-pnpm exec prisma migrate deploy
-pnpm exec tsx prisma/seed/dev-seed.ts
+bun run prisma generate
+bun run prisma migrate deploy
+bun run tsx prisma/seed/dev-seed.ts
 ```
 
 Create an empty development database before applying migrations. The repository does not use `prisma migrate dev` to generate migrations. `prisma.config.ts` and the migration directory are the places to inspect if generation or deployment fails.
@@ -39,18 +41,18 @@ For sample cases and accounts, run `prisma/seed/dev-seed.ts` after migrations. I
 The development server uses the current `dev` script, `next dev`, and serves the application at `http://localhost:3000` with the default Next.js port. Use the package scripts for routine work:
 
 ```bash
-pnpm dev
-pnpm lint
-pnpm typecheck
-pnpm test:unit
-pnpm test:integration
-pnpm build
+bun run dev
+bun run lint
+bun run typecheck
+bun run test:unit
+bun run test:integration
+bun run build
 ```
 
-`pnpm format` applies formatting changes. `pnpm test:coverage:check` runs the unit suite with the same coverage floors CI enforces. The integration suite needs its dedicated PostgreSQL test service and setup.
+`bun run format` applies formatting changes. `bun run test:coverage:check` runs the unit suite with the same coverage floors CI enforces. The integration suite needs its dedicated PostgreSQL test service and setup.
 
 <Callout type="warn">
-Outside CI, `pnpm test:e2e` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running the command; it does not read the `.env` file for this.
+Outside CI, `bun run test:e2e` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running the command; it does not read the `.env` file for this.
 It refuses to reset unless that database's name ends `_test` or `_e2e`, or `E2E_ALLOW_RESET=1` is set.
 To run it, start the `postgres-test` service (port 5433), create a database whose name ends `_e2e` in it, stop any server on port 3000 (or set `E2E_BASE_URL`), and set `DATABASE_URL` to that database in the shell.
 </Callout>

@@ -10,7 +10,7 @@ The repository uses generated API documentation, conventional commit messages, r
 Route annotations feed `next-openapi-gen`. After changing a documented route, run the package script and review the generated reference served at `/api-docs`:
 
 ```sh
-pnpm docs:generate
+bun run docs:generate
 ```
 
 The generator configuration is in `next.openapi.json`. The package script runs the generator and then `scripts/openapi/correct-openapi.ts`, which corrects what the generator cannot express: success codes and answer shapes, and path parameters.
@@ -20,7 +20,7 @@ A route that reads a request body needs an entry in `REQUEST_BODIES` in `scripts
 The entry is built from the Zod schema the route validates with, so the published body is the schema the route enforces.
 Where the generator reads a comment tag correctly, such as `@auth` or the summary line, fix the route comment instead.
 Generated output includes `public/openapi.json`.
-Never edit that file by hand. Commit the regenerated file with route changes: CI runs `pnpm docs:generate` and fails when `public/openapi.json` has drifted. Keep route comments and validation schemas aligned with behaviour so the reference remains useful to browser and machine clients. Generating a specification does not test that a route works; run the relevant tests as well.
+Never edit that file by hand. Commit the regenerated file with route changes: CI runs `bun run docs:generate` and fails when `public/openapi.json` has drifted. Keep route comments and validation schemas aligned with behaviour so the reference remains useful to browser and machine clients. Generating a specification does not test that a route works; run the relevant tests as well.
 
 ## Commit messages and releases
 
@@ -29,11 +29,11 @@ Never edit that file by hand. Commit the regenerated file with route changes: CI
 The `prepare` script sets Git's hooks path to `.githooks`. The local pre-push hook runs on a push to any branch (a push that only deletes branches is let through). It regenerates the Prisma client, blocks the push if that changes a tracked file you had not already modified, and then runs lint and typecheck. You can run lint and typecheck while editing:
 
 ```sh
-pnpm lint
-pnpm typecheck
+bun run lint
+bun run typecheck
 ```
 
-The hook is an early check; CI remains the shared gate. Local setup uses Node 20 (`.nvmrc`); `package.json` accepts Node `>=20 <23` and pnpm `>=10`. The repository pins `nextstepjs@2.3.0` with `patches/nextstepjs@2.3.0.patch` and fails installation if that patch does not apply. The separate `.github/workflows/fallow.yml` file is retired. Structural-quality analysis now runs in the `build.yaml` job, using merged unit and integration coverage. Do not add a new required check against the retired workflow name.
+The hook is an early check; CI remains the shared gate. Local setup uses Node 20 (`.nvmrc`); `package.json` accepts Node `>=20 <23`, and Bun, pinned by `packageManager`, installs the packages. The repository pins `nextstepjs@2.3.0` with `patches/nextstepjs@2.3.0.patch` and fails installation if that patch does not apply. The separate `.github/workflows/fallow.yml` file is retired. Structural-quality analysis now runs in the `build.yaml` job, using merged unit and integration coverage. Do not add a new required check against the retired workflow name.
 
 ## Integration database
 
@@ -41,7 +41,7 @@ Integration tests use the `postgres-test` service in `docker-compose.local.yml`,
 
 ```sh
 docker compose -f docker-compose.local.yml up -d postgres-test
-pnpm test:integration
+bun run test:integration
 ```
 
 This setup reduces the risk of test data reaching a developer's working database. The test container publishes port 5433 and keeps its data in memory, so nothing survives the container stopping. The tooling does not replace a code review or a migration review.

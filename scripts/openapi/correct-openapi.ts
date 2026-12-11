@@ -1,7 +1,7 @@
 /**
  * Corrects the OpenAPI document that `next-openapi-gen` writes to
  * public/openapi.json. Run straight after the generator by
- * `pnpm docs:generate`.
+ * `bun run docs:generate`.
  *
  * The step is pure and idempotent: the same input gives the same output, and
  * running it on its own output changes nothing. It writes keys in a fixed
@@ -423,7 +423,7 @@ function main(): void {
 	writeFileSync(SPEC_PATH, serialiseOpenApi(correctOpenApi(current)));
 }
 
-// Runs main() when invoked directly (tsx/pnpm) but not when imported by a test.
+// Runs main() when invoked directly (tsx) but not when imported by a test.
 if (
 	process.argv[1] !== undefined &&
 	import.meta.url === pathToFileURL(process.argv[1]).href

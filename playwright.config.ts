@@ -45,14 +45,14 @@ export default defineConfig({
 	// Omitted entirely when E2E_BASE_URL points at an already-running server:
 	// Playwright only manages a server it started itself under this key, and
 	// reuseExistingServer would still race an external server's readiness
-	// against this project's own "pnpm dev"/standalone-server command.
+	// against this project's own "bun run dev"/standalone-server command.
 	...(externalBaseURL
 		? {}
 		: {
 				webServer: {
 					command: process.env.CI
 						? "node .next/standalone/server.js"
-						: "pnpm dev",
+						: "bun run dev",
 					url: baseURL,
 					reuseExistingServer: !process.env.CI,
 					timeout: 120_000,

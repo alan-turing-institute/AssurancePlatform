@@ -4,7 +4,7 @@
  * model; this file becomes a generated artifact, never hand-maintained).
  *
  * Run with: npx tsx scripts/generate-json-schema.ts
- * Also invoked by: pnpm schema:generate
+ * Also invoked by: bun run schema:generate
  *
  * The drift test (lib/schemas/__tests__/json-schema-drift.test.ts) fails CI
  * if the committed file and a fresh run of this script disagree, so a
@@ -117,8 +117,8 @@ function main(): void {
 	writeFileSync(OUTPUT_PATH, json, "utf8");
 	// `JSON.stringify` and the repo's Biome formatting rules disagree on how
 	// to wrap short primitive arrays (e.g. `"required": [...]`) — format
-	// through Biome itself so the committed file always passes `pnpm lint`
-	// and keeps `pnpm schema:generate`'s output identical to what's committed.
+	// through Biome itself so the committed file always passes `bun run lint`
+	// and keeps `bun run schema:generate`'s output identical to what's committed.
 	spawnSync(BIOME_BIN, ["format", "--write", OUTPUT_PATH], {
 		cwd: REPO_ROOT,
 	});
@@ -126,7 +126,7 @@ function main(): void {
 }
 
 // ESM entry-point guard (no __dirname/require here — "module": "esnext" in
-// tsconfig.json) — runs main() when invoked directly (tsx/pnpm) but not
+// tsconfig.json) — runs main() when invoked directly (tsx) but not
 // when json-schema-drift.test.ts imports generateJsonSchema().
 if (import.meta.url === `file://${process.argv[1]}`) {
 	main();
