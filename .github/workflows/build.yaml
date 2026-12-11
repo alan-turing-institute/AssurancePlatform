@@ -50,11 +50,11 @@ name: Build
 #   cp coverage-integration/coverage-final.json coverage-merge-input/integration.json
 #   # <run the sanitize node -e script from the "Merge unit + integration
 #   # coverage" step here, against both files in coverage-merge-input/>
-#   npx -y nyc merge coverage-merge-input coverage-merged/coverage-final.json
+#   bun x nyc merge coverage-merge-input coverage-merged/coverage-final.json
 #
 #   # Save the baseline — identity mode, real merged coverage. This OVERWRITES
 #   # .fallow-baseline.health.json; review the diff before committing.
-#   npx -y fallow@3.20.0 health \
+#   bun x fallow@3.20.0 health \
 #     --coverage coverage-merged/coverage-final.json \
 #     --coverage-root /home/runner/work/AssurancePlatform/AssurancePlatform \
 #     --baseline-mode identity \
@@ -977,7 +977,7 @@ jobs:
             sanitize("coverage-merge-input/integration.json");
           '
 
-          npx -y nyc merge coverage-merge-input coverage-merged/coverage-final.json
+          bun x nyc merge coverage-merge-input coverage-merged/coverage-final.json
           if [ ! -s coverage-merged/coverage-final.json ]; then
             echo "::error::nyc merge produced an empty or missing coverage-merged/coverage-final.json"
             exit 1
@@ -1100,7 +1100,7 @@ jobs:
     runs-on: ubuntu-latest
     # Same limit as the E2E job. The audit itself takes seconds; the
     # budget is for the npm registry, which this job hits twice (the Bun
-    # install, then `npx fallow`) with no cache, and which can be slow
+    # install, then `bun x fallow`) with no cache, and which can be slow
     # enough to exceed a 10-minute cap on its own.
     timeout-minutes: 20
     permissions:
@@ -1184,7 +1184,7 @@ jobs:
         if: needs.test.result == 'success' && !(github.head_ref == 'staging' && github.base_ref == 'main')
         run: |
           set +e
-          npx -y fallow@3.20.0 audit \
+          bun x fallow@3.20.0 audit \
             --changed-since "origin/${{ github.base_ref }}" \
             --coverage coverage-merged/coverage-final.json \
             --health-baseline .fallow-baseline.health.json \
