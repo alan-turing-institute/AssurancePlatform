@@ -7,10 +7,6 @@ import useStore from "@/store/store";
 import type { HistoryCommand } from "@/types/history";
 import JsonViewPanel from "../json-view-panel";
 
-// The repo-wide Radix Dialog mock does not implement the real primitive's
-// behaviour; the panel is mounted the way the other panel tests mount it.
-vi.unmock("@radix-ui/react-dialog");
-
 const ROOT_ID = "11111111-1111-4111-8111-111111111111";
 const CLAIM_ID = "22222222-2222-4222-8222-222222222222";
 const HINT = "Describe your top-level assurance goal";

@@ -123,7 +123,7 @@ describe("an OpenAI connection in the settings", () => {
 		const listed = screen
 			.getAllByRole("option")
 			.map((option) => option.textContent);
-		await user.click(trigger);
+		await user.keyboard("{Escape}");
 		await waitFor(() =>
 			expect(screen.queryAllByRole("option")).toHaveLength(0)
 		);

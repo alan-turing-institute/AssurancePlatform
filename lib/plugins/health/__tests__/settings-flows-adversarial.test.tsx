@@ -48,15 +48,6 @@ const PATTERN_11 = /^2\. Combine/;
 const PATTERN_12 = /^3\. Combine/;
 const PATTERN_13 = /^3\. Combine all items into the claim's result/;
 
-// The suite's stand-ins for selects and radio groups ignore `disabled`, which
-// is what these tests check, so the real components are used here.
-vi.mock("@radix-ui/react-select", async () => {
-	return await vi.importActual("@radix-ui/react-select");
-});
-vi.mock("@radix-ui/react-radio-group", async () => {
-	return await vi.importActual("@radix-ui/react-radio-group");
-});
-
 beforeEach(() => {
 	installFakeEventSource();
 });

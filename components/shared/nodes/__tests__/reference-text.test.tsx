@@ -5,7 +5,12 @@ import {
 	render,
 	renderWithReactFlow,
 	screen,
+	within,
 } from "@/src/__tests__/utils/test-utils";
+import {
+	findTooltip,
+	hoverPastTooltipDelay,
+} from "@/src/__tests__/utils/tooltip-hover";
 import BaseNode from "../base-node";
 import ReferenceText from "../reference-text";
 
@@ -47,9 +52,10 @@ describe("ReferenceText", () => {
 
 		await user.hover(screen.getByText("window"));
 
-		expect(await screen.findByText(WINDOW.text)).toBeInTheDocument();
-		expect(screen.getByText("Value: 5 minutes")).toBeInTheDocument();
-		expect(screen.getByText("Defined on G1")).toBeInTheDocument();
+		const tooltip = await findTooltip();
+		expect(within(tooltip).getByText(WINDOW.text)).toBeInTheDocument();
+		expect(within(tooltip).getByText("Value: 5 minutes")).toBeInTheDocument();
+		expect(within(tooltip).getByText("Defined on G1")).toBeInTheDocument();
 	});
 
 	it("marks a reference with no definition in reach, for sighted and screen-reader users", async () => {
@@ -63,20 +69,31 @@ describe("ReferenceText", () => {
 		expect(screen.getByText("(definition not found)")).toHaveClass("sr-only");
 
 		await user.hover(word);
-		expect(
-			await screen.findByText("No definition of 'window' above this element")
-		).toBeInTheDocument();
+		expect(await findTooltip()).toHaveTextContent(
+			"No definition of 'window' above this element"
+		);
 	});
 
-	it("gives a reference no tooltip of its own unless asked", async () => {
-		const user = userEvent.setup();
-		render(<ReferenceText terms={[WINDOW]} text={TEXT} />, {
-			withProviders: false,
+	describe("with the hover held past the tooltip's open delay", () => {
+		it("opens the reference's tooltip when asked", async () => {
+			render(<ReferenceText terms={[WINDOW]} text={TEXT} withTooltips />, {
+				withProviders: false,
+			});
+
+			await hoverPastTooltipDelay(screen.getByText("window"));
+
+			expect(screen.getByRole("tooltip")).toHaveTextContent(WINDOW.text);
 		});
 
-		await user.hover(screen.getByText("window"));
+		it("gives a reference no tooltip of its own unless asked", async () => {
+			render(<ReferenceText terms={[WINDOW]} text={TEXT} />, {
+				withProviders: false,
+			});
 
-		expect(screen.queryByText(WINDOW.text)).not.toBeInTheDocument();
+			await hoverPastTooltipDelay(screen.getByText("window"));
+
+			expect(screen.queryByText(WINDOW.text)).not.toBeInTheDocument();
+		});
 	});
 
 	describe("a variable", () => {
@@ -120,7 +137,7 @@ describe("ReferenceText", () => {
 			expect(screen.getByText("(variable not set)")).toHaveClass("sr-only");
 
 			await user.hover(word);
-			expect(await screen.findByText("Not set yet")).toBeInTheDocument();
+			expect(await findTooltip()).toHaveTextContent("Not set yet");
 		});
 
 		it("shows its value in the tooltip as well", async () => {
@@ -136,8 +153,11 @@ describe("ReferenceText", () => {
 
 			await user.hover(screen.getByText("AcmeBot"));
 
-			expect(await screen.findByText("Value: AcmeBot")).toBeInTheDocument();
-			expect(screen.getByText("the system under test")).toBeInTheDocument();
+			const tooltip = await findTooltip();
+			expect(within(tooltip).getByText("Value: AcmeBot")).toBeInTheDocument();
+			expect(
+				within(tooltip).getByText("the system under test")
+			).toBeInTheDocument();
 		});
 	});
 
@@ -157,7 +177,6 @@ describe("BaseNode — defined terms", () => {
 	)}It is measured over each {window#k3f9x2m7qa} of use and reported again for each {window#k3f9x2m7qa} of review.`;
 
 	it("highlights a reference on a collapsed card and gives it no tooltip when the text is short", async () => {
-		const user = userEvent.setup();
 		renderWithReactFlow(
 			<BaseNode
 				description={TEXT}
@@ -169,8 +188,23 @@ describe("BaseNode — defined terms", () => {
 
 		const word = screen.getByText("window");
 		expect(word).toHaveAttribute("data-reference-state", "found");
-		await user.hover(word);
+		await hoverPastTooltipDelay(word);
 		expect(screen.queryByText(WINDOW.text)).not.toBeInTheDocument();
+	});
+
+	it("opens the reference's tooltip on the same hover once the card is expanded", async () => {
+		renderWithReactFlow(
+			<BaseNode
+				description={TEXT}
+				initialExpanded
+				name="P1"
+				nodeType="property"
+				terms={[WINDOW]}
+			/>
+		);
+
+		await hoverPastTooltipDelay(screen.getByText("window"));
+		expect(screen.getByRole("tooltip")).toHaveTextContent(WINDOW.text);
 	});
 
 	it("shows one tooltip on a cut-short collapsed card, in plain text with {name}", async () => {
@@ -186,7 +220,8 @@ describe("BaseNode — defined terms", () => {
 
 		await user.hover(screen.getByText(CARD_START));
 
-		const plain = await screen.findByText(PLAIN_TAIL);
+		const tooltip = await findTooltip();
+		const plain = within(tooltip).getByText(PLAIN_TAIL);
 		expect(plain.textContent).not.toContain("#");
 		expect(screen.queryByText(WINDOW.text)).not.toBeInTheDocument();
 	});
@@ -232,8 +267,9 @@ describe("BaseNode — defined terms", () => {
 
 		await user.hover(screen.getByText("window"));
 
-		expect(await screen.findByText(WINDOW.text)).toBeInTheDocument();
-		expect(screen.getByText("Defined on G1")).toBeInTheDocument();
+		const tooltip = await findTooltip();
+		expect(within(tooltip).getByText(WINDOW.text)).toBeInTheDocument();
+		expect(within(tooltip).getByText("Defined on G1")).toBeInTheDocument();
 	});
 
 	it("reads a variable in the expanded context section with its value, or that it is not set", () => {

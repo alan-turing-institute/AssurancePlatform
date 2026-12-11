@@ -447,7 +447,7 @@ describe("AiModelsBlock: the three jobs", () => {
 		const listed = screen
 			.getAllByRole("option")
 			.map((option) => option.textContent);
-		await user.click(trigger);
+		await user.keyboard("{Escape}");
 		await waitFor(() =>
 			expect(screen.queryAllByRole("option")).toHaveLength(0)
 		);

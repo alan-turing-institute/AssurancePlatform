@@ -2,16 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-// Real Radix Select, not the suite-wide mock (`src/__tests__/mocks/radix-ui-mocks.tsx`).
-// The bug this file guards against is specific to Radix's actual `Select` root: it
+// The bug this file guards against is specific to Radix's `Select` root: it
 // mirrors its controlled `value` onto a hidden native `<select>` for native form
 // semantics (`SelectBubbleInput`), and re-syncs that mirror by dispatching a native
 // "change" event whenever the controlled value prop changes — including the mount-time
-// change from empty to a hydrated value. The mock does not model that mirror, so it
-// cannot reproduce (or regress-guard) this failure mode; only the real Radix
-// implementation can.
-vi.unmock("@radix-ui/react-select");
-
+// change from empty to a hydrated value.
 const { useCaseInformation } = await import("@/hooks/use-case-information");
 const { CaseInformationSection } = await import("../case-information-section");
 

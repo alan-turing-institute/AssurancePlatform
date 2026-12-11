@@ -368,8 +368,16 @@ describe("the edit dialog's editor", () => {
 		const { onChange } = renderEditor({ value: "see " });
 		const box = await screen.findByRole("textbox", { name: "Description" });
 
+		// The editor's focus command focuses on the next animation frame. Typing
+		// happens in an editor that already has focus, so the focus is let to
+		// land before the "{" opens the list; a focus arriving after the list
+		// opened would count as focus moving outside it and close it.
 		act(() => {
-			editorOf(box).chain().focus("end").insertContent("{").run();
+			editorOf(box).commands.focus("end");
+		});
+		await waitFor(() => expect(box).toHaveFocus());
+		act(() => {
+			editorOf(box).commands.insertContent("{");
 		});
 		const list = await screen.findByRole("listbox", {
 			name: "Terms you can insert",

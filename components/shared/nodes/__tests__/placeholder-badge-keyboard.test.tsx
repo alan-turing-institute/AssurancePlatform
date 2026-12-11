@@ -1,12 +1,8 @@
 // biome-ignore-all lint/suspicious/noMisplacedAssertion: the helpers below are called from within it() blocks
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { getPlaceholderIndicator } from "../placeholder-badge";
-
-// The repo-wide tooltip mock opens on focus and adds nothing of its own, so it
-// would hide how the real primitive behaves for a keyboard user.
-vi.unmock("@radix-ui/react-tooltip");
 
 const HINT = "Say what the claim asserts, in one sentence";
 const HINT_PATTERN = new RegExp(HINT);

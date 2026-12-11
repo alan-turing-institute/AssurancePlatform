@@ -14,13 +14,6 @@ import { HealthPanel } from "../health-panel";
 import type { HealthCheckListOffer } from "../health-types";
 import { checkLists, storedCriteria } from "./criteria-test-data";
 
-vi.mock("@radix-ui/react-select", async () => {
-	return await vi.importActual("@radix-ui/react-select");
-});
-vi.mock("@radix-ui/react-radio-group", async () => {
-	return await vi.importActual("@radix-ui/react-radio-group");
-});
-
 beforeEach(() => {
 	installFakeEventSource();
 });

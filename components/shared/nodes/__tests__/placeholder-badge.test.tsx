@@ -1,14 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	getPlaceholderIndicator,
 	withPlaceholderIndicator,
 } from "../placeholder-badge";
-
-// The repo-wide tooltip mock opens on focus and adds nothing of its own; the
-// hover is what these tests look at, so they need the real primitive.
-vi.unmock("@radix-ui/react-tooltip");
 
 describe("getPlaceholderIndicator", () => {
 	it("gives nothing for an element that is not a placeholder, so the card draws no wrapper", () => {

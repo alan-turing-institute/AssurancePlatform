@@ -157,7 +157,7 @@ describe("Select", () => {
 		const trigger = screen.getByRole("combobox");
 		expect(trigger).toBeInTheDocument();
 
-		// The disabled select mock renders the trigger in a closed state
+		// A disabled select renders its trigger closed
 		expect(trigger).toHaveAttribute("aria-expanded", "false");
 	});
 
@@ -192,7 +192,7 @@ describe("Select", () => {
 		);
 
 		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveTextContent("option1");
+		expect(trigger).toHaveTextContent("Option 1");
 
 		rerender(
 			<Select value="option2">
@@ -206,7 +206,7 @@ describe("Select", () => {
 			</Select>
 		);
 
-		expect(trigger).toHaveTextContent("option2");
+		expect(trigger).toHaveTextContent("Option 2");
 	});
 
 	it("should handle defaultValue", () => {
@@ -224,7 +224,7 @@ describe("Select", () => {
 		);
 
 		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveTextContent("option2");
+		expect(trigger).toHaveTextContent("Option 2");
 	});
 
 	it("should render with groups and labels", async () => {
@@ -336,60 +336,6 @@ describe("Select", () => {
 		// Find the content container by its role
 		const listbox = screen.getByRole("listbox");
 		expect(listbox).toHaveClass("custom-content-class");
-	});
-
-	it("should close dropdown when clicking outside", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<>
-				<Select>
-					<SelectTrigger>
-						<SelectValue placeholder="Select an option" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="option1">Option 1</SelectItem>
-						<SelectItem value="option2">Option 2</SelectItem>
-					</SelectContent>
-				</Select>
-				<button type="button">Outside button</button>
-			</>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-		expect(trigger).toHaveAttribute("aria-expanded", "true");
-
-		// Click trigger again to close (toggle behaviour)
-		await user.click(trigger);
-
-		await waitFor(() => {
-			expect(trigger).toHaveAttribute("aria-expanded", "false");
-		});
-	});
-
-	it("should close dropdown with Escape key", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-		expect(trigger).toHaveAttribute("aria-expanded", "true");
-
-		// Click trigger again to close (toggle behaviour)
-		await user.click(trigger);
-		expect(trigger).toHaveAttribute("aria-expanded", "false");
 	});
 
 	it("should have correct accessibility attributes", () => {

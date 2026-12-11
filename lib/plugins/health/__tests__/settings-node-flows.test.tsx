@@ -1,4 +1,4 @@
-import { waitFor, within } from "@testing-library/react";
+import { fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -486,10 +486,20 @@ describe("stopping the use of accepted settings", () => {
 		);
 		await user.type(within(dialog).getByLabelText("Reason"), "Superseded");
 		await user.click(within(dialog).getByRole("radio", { name: label }));
+		const submit = within(dialog).getByRole("button", {
+			name: "Stop using these settings",
+		});
+		expect(submit).toBeEnabled();
 
-		await user.click(
-			within(dialog).getByRole("button", { name: "Stop using these settings" })
-		);
+		// The radio group is marked `required`, which makes each of its hidden
+		// native radios required too; they carry no name, so jsdom treats the
+		// unchecked one as a required group of its own and refuses the submit
+		// button's submission. Chromium submits the same markup.
+		const { form } = submit as HTMLButtonElement;
+		if (!form) {
+			throw new Error("The submit button is not inside a form");
+		}
+		fireEvent.submit(form);
 
 		await waitFor(() => expect(served.retirements).toHaveLength(1));
 		expect(served.retirements[0]).toEqual({

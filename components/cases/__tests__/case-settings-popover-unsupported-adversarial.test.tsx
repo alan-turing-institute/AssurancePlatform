@@ -17,11 +17,6 @@ vi.mock("@/actions/unsupported-markers", () => ({
 	saveShowUnsupportedMarkers: vi.fn(),
 }));
 
-// The repo-wide Radix mocks are simple state containers; the switch and the
-// popover are used here as the app uses them.
-vi.unmock("@radix-ui/react-popover");
-vi.unmock("@radix-ui/react-tooltip");
-
 const save = vi.mocked(saveShowUnsupportedMarkers);
 
 async function openSwitch() {

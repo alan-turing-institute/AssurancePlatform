@@ -26,13 +26,6 @@ vi.mock("@/providers/theme-preset-provider", () => ({
 	}),
 }));
 
-// The repo-wide Radix mocks (src/__tests__/setup/component-mocks.tsx) are
-// simplified state containers that don't implement real dismiss behaviour
-// (outside click / Escape), so this whole file needs the actual primitives —
-// the dismiss-behaviour tests below would be false-green against the mocks.
-vi.unmock("@radix-ui/react-popover");
-vi.unmock("@radix-ui/react-tooltip");
-
 function resetStore(): void {
 	useStore.setState({
 		assuranceCase: {

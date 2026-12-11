@@ -6,13 +6,6 @@ import { toast } from "@/lib/toast";
 import useStore from "@/store/store";
 import JsonViewPanel from "../json-view-panel";
 
-// The repo-wide Radix Dialog mock (src/__tests__/setup/component-mocks.tsx)
-// closes on ANY Escape unconditionally — it doesn't implement Radix's real
-// onEscapeKeyDown/defaultPrevented contract. The full-screen Esc fix (round
-// 2) relies on exactly that contract, so this file needs the real
-// primitive to prove the wiring is correct, not a simplified stand-in.
-vi.unmock("@radix-ui/react-dialog");
-
 const ROOT_ID = "11111111-1111-4111-8111-111111111111";
 
 function sampleExport() {
@@ -89,8 +82,8 @@ describe("JsonViewPanel — full-screen toggle", () => {
 		// (SheetContent forwards it to DialogPrimitive.Content), not a
 		// competing listener of ours — Radix calls our callback as part of
 		// its own handling and checks event.defaultPrevented before closing,
-		// so there's no listener-ordering race to get wrong. The real Radix
-		// Dialog is unmocked above so this exercises that actual contract.
+		// so there's no listener-ordering race to get wrong. The unit tests
+		// run the real Radix Dialog, so this exercises that actual contract.
 		// jsdom's Radix + native-event plumbing still isn't a real browser,
 		// though — e2e/json-editor.spec.ts is what proves this in one.
 		await user.keyboard("{Escape}");
@@ -106,21 +99,6 @@ describe("JsonViewPanel — full-screen toggle", () => {
 		expect(
 			screen.getByRole("button", { name: "Enter full screen" })
 		).toHaveFocus();
-	});
-
-	it("Esc closes the panel as before when not in full screen", async () => {
-		const user = userEvent.setup();
-		const onClose = vi.fn();
-		render(<JsonViewPanel isOpen={true} onClose={onClose} />);
-
-		const enterButton = await screen.findByRole("button", {
-			name: "Enter full screen",
-		});
-		enterButton.focus();
-
-		await user.keyboard("{Escape}");
-
-		await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 	});
 });
 

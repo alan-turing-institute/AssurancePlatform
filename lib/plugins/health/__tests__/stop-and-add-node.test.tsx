@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react";
+import { fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,6 +130,20 @@ async function openStopDialog(user: ReturnType<typeof userEvent.setup>) {
 	return screen.getAllByRole("button", { name: STOP }).at(-1) as HTMLElement;
 }
 
+/**
+ * Submits the dialog's form. The radio group is marked `required`, which
+ * makes each of its hidden native radios required too; they carry no name, so
+ * jsdom treats the unchecked one as a required group of its own and refuses
+ * the submit button's submission. Chromium submits the same markup.
+ */
+function submitDialog(submit: HTMLElement) {
+	const { form } = submit as HTMLButtonElement;
+	if (!form) {
+		throw new Error("The submit button is not inside a form");
+	}
+	fireEvent.submit(form);
+}
+
 const keepRadio = () => screen.queryByRole("radio", { name: KEEP });
 const removeRadio = () => screen.queryByRole("radio", { name: REMOVE });
 
@@ -159,7 +173,7 @@ describe("stopping the use of settings whose node is live", () => {
 		await user.click(screen.getByRole("radio", { name: KEEP }));
 		expect(submit).toBeEnabled();
 
-		await user.click(submit);
+		submitDialog(submit);
 
 		await waitFor(() =>
 			expect(served.retirements).toEqual([
@@ -174,8 +188,9 @@ describe("stopping the use of settings whose node is live", () => {
 		const submit = await openStopDialog(user);
 		await user.type(screen.getByLabelText("Reason"), "Check replaced");
 		await user.click(screen.getByRole("radio", { name: REMOVE }));
+		expect(submit).toBeEnabled();
 
-		await user.click(submit);
+		submitDialog(submit);
 
 		await waitFor(() =>
 			expect(served.retirements).toEqual([

@@ -7,11 +7,6 @@ import {
 } from "@/src/__tests__/utils/test-utils";
 import { Modal } from "./modal";
 
-// The shared setup swaps Radix Dialog for a stub; focus needs the real one.
-vi.mock("@radix-ui/react-dialog", () =>
-	vi.importActual("@radix-ui/react-dialog")
-);
-
 function Harness() {
 	const [open, setOpen] = useState(false);
 	const [showOpener, setShowOpener] = useState(true);

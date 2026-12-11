@@ -9,12 +9,6 @@ import { render, screen, within } from "@/src/__tests__/utils/test-utils";
 import { HealthPanel } from "../health-panel";
 import { item, status } from "./health-test-data";
 
-// The suite-wide mocks replace the dialog and the radio group with plain
-// elements that handle Escape and the arrow keys on their own. This file runs
-// the real components, since focus and key handling are what it checks.
-vi.unmock("@radix-ui/react-radio-group");
-vi.unmock("@radix-ui/react-dialog");
-
 vi.mock("@/hooks/use-case-events", () => ({
 	useCaseEvents: vi.fn(),
 }));
