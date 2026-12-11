@@ -102,6 +102,7 @@ export function FeedbackForm() {
 								e.preventDefault();
 								router.push("/");
 							}}
+							type="button"
 							variant={"ghost"}
 						>
 							<MoveLeft className="mr-2 h-4 w-4" />

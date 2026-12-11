@@ -134,6 +134,7 @@ export function CreateTeamDialog() {
 								<Button
 									disabled={loading}
 									onClick={handleCancel}
+									type="button"
 									variant="outline"
 								>
 									Cancel

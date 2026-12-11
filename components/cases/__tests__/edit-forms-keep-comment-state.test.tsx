@@ -28,6 +28,7 @@ const stored: CommentResponse = {
 
 const node = { type: "goal", data: { id: 1 } };
 const SAVE = /save/i;
+const CANCEL = /cancel/i;
 
 describe("edit forms keep the stored comment's state", () => {
 	beforeEach(() => {
@@ -83,5 +84,25 @@ describe("edit forms keep the stored comment's state", () => {
 			expect(useStore.getState().caseNotes[0]?.content).toBe("Changed")
 		);
 		expect(useStore.getState().caseNotes[0]?.authorId).toBe("u1");
+	});
+
+	it("closes a comment edit on Cancel without saving it", async () => {
+		const setEdit = vi.fn();
+		render(<CommentsEditForm comment={stored} node={node} setEdit={setEdit} />);
+
+		await userEvent.click(screen.getByRole("button", { name: CANCEL }));
+
+		expect(setEdit).toHaveBeenCalledWith(false);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it("closes a case note edit on Cancel without saving it", async () => {
+		const setEdit = vi.fn();
+		render(<NotesEditForm note={stored} setEdit={setEdit} />);
+
+		await userEvent.click(screen.getByRole("button", { name: CANCEL }));
+
+		expect(setEdit).toHaveBeenCalledWith(false);
+		expect(fetch).not.toHaveBeenCalled();
 	});
 });

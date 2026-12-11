@@ -169,6 +169,7 @@ export function InviteMemberDialog() {
 										e.preventDefault();
 										handleClose();
 									}}
+									type="button"
 									variant="outline"
 								>
 									Cancel
