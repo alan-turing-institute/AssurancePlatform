@@ -7,14 +7,12 @@
  * @module layout-helper
  */
 
-import ELK from "elkjs/lib/elk.bundled.js";
 import type { ElkExtendedEdge, ElkNode } from "elkjs/lib/elk-api";
 import type { Edge, Node } from "reactflow";
+import { getElkEngine } from "@/lib/case/elk-engine";
 import { compareIdentifiers } from "@/lib/case/identifier-utils";
 import { nodeKindRank } from "@/lib/case/node-type-resolver";
 import { logger } from "@/lib/logger";
-
-const elk = new ELK();
 
 /**
  * Fixed width for all nodes - only height changes on expand
@@ -801,7 +799,7 @@ async function layoutVisibleGraph(
 	};
 
 	// Compute layout
-	const layoutedGraph = await elk.layout(elkGraph);
+	const layoutedGraph = await (await getElkEngine()).layout(elkGraph);
 
 	// Flatten ELK's output (cells are compound nodes with member-relative
 	// positions) into a single absolute id -> position map (ADR 0005 D1).
