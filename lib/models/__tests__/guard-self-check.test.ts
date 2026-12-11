@@ -52,8 +52,11 @@ afterEach(() => {
 	resetGuardState();
 });
 
+// No retry on any of these: each asserts the outcome of the single check run for the process, so a second attempt would not show a first-run failure.
 describe("the address guard's start-up check", () => {
-	it("leaves user-supplied addresses on when the guard refuses the probe", async () => {
+	it("leaves user-supplied addresses on when the guard refuses the probe", {
+		retry: 0,
+	}, async () => {
 		await ensureGuardSelfCheck();
 
 		expect(guardState().disabled).toBe(false);
@@ -63,7 +66,9 @@ describe("the address guard's start-up check", () => {
 		});
 	});
 
-	it("switches every caller off, with one error, when the guard lets the probe through", async () => {
+	it("switches every caller off, with one error, when the guard lets the probe through", {
+		retry: 0,
+	}, async () => {
 		await ensureGuardSelfCheck({ isBlocked: () => false });
 		await ensureGuardSelfCheck();
 		const callsAfterCheck = network.calls;
@@ -106,7 +111,9 @@ describe("the address guard's start-up check", () => {
 		expect(network.calls).toBe(callsAfterCheck);
 	});
 
-	it("is run by the first request when start-up never ran it, and logs that it passed", async () => {
+	it("is run by the first request when start-up never ran it, and logs that it passed", {
+		retry: 0,
+	}, async () => {
 		expect(guardState().verdict).toBeUndefined();
 
 		await expect(guardedFetch("https://127.0.0.1:1/")).rejects.toMatchObject({
@@ -118,7 +125,9 @@ describe("the address guard's start-up check", () => {
 		expect(entries.filter((entry) => entry.level === "info")).toHaveLength(1);
 	});
 
-	it("refuses the first request when start-up never ran the check and the guard fails it", async () => {
+	it("refuses the first request when start-up never ran the check and the guard fails it", {
+		retry: 0,
+	}, async () => {
 		letsEverythingThrough.on = true;
 
 		await expect(
@@ -129,7 +138,9 @@ describe("the address guard's start-up check", () => {
 		expect(entries.filter((entry) => entry.level === "error")).toHaveLength(1);
 	});
 
-	it("refuses with fixed text that names no address", async () => {
+	it("refuses with fixed text that names no address", {
+		retry: 0,
+	}, async () => {
 		await ensureGuardSelfCheck({ isBlocked: () => false });
 
 		const refusal = await guardedFetch(`${PUBLIC_ADDRESS}/secret-path`).catch(

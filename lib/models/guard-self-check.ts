@@ -12,9 +12,11 @@ import { fetch as undiciFetch } from "@/lib/models/real-undici";
  * real guard to a name that resolves to the loopback address, which the guard
  * must refuse. A guard that does not refuse it, or a check that cannot finish,
  * switches off every connection to a user-supplied model address for the life
- * of the process and logs one error. Nothing leaves the machine: the name is
- * answered by a resolver in this file, and a connection that is wrongly let
- * through goes to port 65535 of this machine.
+ * of the process and logs one error. The name is answered by a resolver in this
+ * file, and a connection that is wrongly let through goes to port 65535 of this
+ * machine. When a runtime ignores that resolver, the system resolver is asked
+ * for the reserved `.invalid` name, so one DNS query can leave the machine; no
+ * request is sent to any other machine.
  */
 
 const CHECK_TIMEOUT_MS = 5000;
@@ -64,10 +66,30 @@ async function guardRefusesLoopback(
 	}
 }
 
+/**
+ * The probe's result, or false when it has not settled by the check's own
+ * deadline. The timer does not keep the process alive and is cleared when the
+ * probe settles first.
+ */
+async function probeWithinDeadline(
+	overrides: SelfCheckOverrides
+): Promise<boolean> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const deadline = new Promise<boolean>((resolve) => {
+		timer = setTimeout(() => resolve(false), CHECK_TIMEOUT_MS + 1000);
+		timer.unref();
+	});
+	try {
+		return await Promise.race([guardRefusesLoopback(overrides), deadline]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 async function runCheck(overrides: SelfCheckOverrides): Promise<void> {
 	let passed = false;
 	try {
-		passed = await guardRefusesLoopback(overrides);
+		passed = await probeWithinDeadline(overrides);
 	} catch {
 		passed = false;
 	}

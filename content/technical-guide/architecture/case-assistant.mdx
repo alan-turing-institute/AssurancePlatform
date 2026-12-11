@@ -180,7 +180,9 @@ That keeps a connection test from showing which internal names exist.
 The address check runs inside the `undici` package that is installed in `node_modules`.
 The guard loads that package from its file path, because a runtime may answer the plain name `undici` with its own built-in copy, which ignores the check.
 Once each time the server starts, before it answers requests, the guard also checks itself.
-It makes one connection to a name that resolves to the loopback address, and sends nothing to any other machine.
+It makes one connection to a name that resolves to the loopback address.
+The check answers that name itself, so the connection can only go to this machine.
+If a runtime ignores that answer, the system resolver is asked for the reserved `.invalid` name, so one DNS query can leave the machine; no request is sent to any other machine.
 If the guard does not refuse that connection, or the check cannot finish, every connection to a user-supplied model address is refused with the same message as above, for as long as that server process runs.
 The server then writes one error line to its log, and the fix is to correct the guard or the runtime and restart.
 The check does not run during `next build`.
