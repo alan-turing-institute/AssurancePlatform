@@ -285,9 +285,19 @@ export async function guardedFetch(
 	init?: RequestInit,
 	options: GuardedFetchOptions = {}
 ): Promise<Response> {
-	// Waits for the start-up self-check if it is still running, and refuses
-	// every address once it has found that the guard does not work.
-	await guardState().verdict;
+	// The self-check normally ran at start-up. When it has not, the first
+	// request runs it here, and every request waits for it. Every address is
+	// refused once the check has found that the guard does not work, or when
+	// the check could not be started. The check is loaded on demand because it
+	// builds a guarded connection with this module.
+	try {
+		await (guardState().verdict ??
+			import("@/lib/models/guard-self-check").then(({ ensureGuardSelfCheck }) =>
+				ensureGuardSelfCheck()
+			));
+	} catch {
+		guardState().disabled = true;
+	}
 	if (guardState().disabled) {
 		throw new GuardedFetchError("guard-unavailable");
 	}

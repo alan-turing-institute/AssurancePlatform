@@ -26,6 +26,7 @@ import {
 	type ModelConnectionAccess,
 	type ModelConnectionType,
 } from "../connection-types";
+import { guardState } from "../guard-state";
 import { type ModelServer, sendJson, startModelServer } from "./model-server";
 
 /**
@@ -93,6 +94,9 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 beforeEach(() => {
+	// The wire helper stands in for undici's fetch, so the guard's own start-up
+	// check cannot run against it; this test is about the requests after it.
+	guardState().verdict = Promise.resolve();
 	wire.reset();
 	server.requests.length = 0;
 	vi.stubEnv("TEA_MODELS_LOCAL_ADDRESSES", server.origin);

@@ -9,6 +9,17 @@ import { guardState, resetGuardState } from "../guard-state";
 import { GuardedFetchError, guardedFetch } from "../guarded-fetch";
 
 const network = vi.hoisted(() => ({ calls: 0 }));
+const letsEverythingThrough = vi.hoisted(() => ({ on: false }));
+
+vi.mock("@/lib/models/address-checks", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@/lib/models/address-checks")>();
+	return {
+		...actual,
+		isBlockedAddress: (address: string) =>
+			letsEverythingThrough.on ? false : actual.isBlockedAddress(address),
+	};
+});
 
 vi.mock("@/lib/models/real-undici", async (importOriginal) => {
 	const actual =
@@ -35,6 +46,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	letsEverythingThrough.on = false;
 	resetLogSink();
 	vi.unstubAllEnvs();
 	resetGuardState();
@@ -92,6 +104,29 @@ describe("the address guard's start-up check", () => {
 		expect(ranked).toBeNull();
 
 		expect(network.calls).toBe(callsAfterCheck);
+	});
+
+	it("is run by the first request when start-up never ran it, and logs that it passed", async () => {
+		expect(guardState().verdict).toBeUndefined();
+
+		await expect(guardedFetch("https://127.0.0.1:1/")).rejects.toMatchObject({
+			code: "blocked-address",
+		});
+
+		expect(guardState().verdict).toBeDefined();
+		expect(guardState().disabled).toBe(false);
+		expect(entries.filter((entry) => entry.level === "info")).toHaveLength(1);
+	});
+
+	it("refuses the first request when start-up never ran the check and the guard fails it", async () => {
+		letsEverythingThrough.on = true;
+
+		await expect(
+			guardedFetch(`${PUBLIC_ADDRESS}/models`)
+		).rejects.toMatchObject({ code: "guard-unavailable" });
+
+		expect(guardState().disabled).toBe(true);
+		expect(entries.filter((entry) => entry.level === "error")).toHaveLength(1);
 	});
 
 	it("refuses with fixed text that names no address", async () => {

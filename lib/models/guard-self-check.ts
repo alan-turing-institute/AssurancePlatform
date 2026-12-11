@@ -71,7 +71,9 @@ async function runCheck(overrides: SelfCheckOverrides): Promise<void> {
 	} catch {
 		passed = false;
 	}
-	if (!passed) {
+	if (passed) {
+		log.info("The address guard refused its test connection, as it must.");
+	} else {
 		guardState().disabled = true;
 		log.error(
 			"The address guard did not refuse an address it must refuse, so connections to user-supplied model addresses are switched off."

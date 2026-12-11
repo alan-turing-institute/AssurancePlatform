@@ -1,6 +1,7 @@
 import { readUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/cases/[id]/assistant/route";
+import { guardState } from "@/lib/models/guard-state";
 import {
 	eventStream,
 	type ReplyParts,
@@ -174,6 +175,9 @@ function inputOf(index: number): Item[] {
 }
 
 beforeEach(() => {
+	// The wire helper stands in for undici's fetch, so the guard's own start-up
+	// check cannot run against it; this test is about the requests after it.
+	guardState().verdict = Promise.resolve();
 	wire.reset();
 	state.connection = connection();
 	state.model = "gpt-6.1-sol";
