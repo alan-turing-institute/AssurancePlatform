@@ -4,7 +4,7 @@ import { guardState } from "@/lib/models/guard-state";
 import {
 	createGuardedAgent,
 	GuardedFetchError,
-} from "@/lib/models/guarded-fetch";
+} from "@/lib/models/guarded-agent";
 import { fetch as undiciFetch } from "@/lib/models/real-undici";
 
 /**
