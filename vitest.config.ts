@@ -79,7 +79,7 @@ export default defineConfig({
 			clean: true,
 			skipFull: false,
 			// Ratchet floors: set at the measured coverage on the full unit
-			// suite (`pnpm test:coverage:check`, 2026-08-19) minus a 1-2pp
+			// suite (`bun run test:coverage:check`, 2026-08-19) minus a 1-2pp
 			// safety margin to absorb legitimate churn without blocking PRs.
 			// Measured: statements 18.2%, branches 13.9%, functions 20.79%,
 			// lines 18.27%. Raise these deliberately as coverage improves —

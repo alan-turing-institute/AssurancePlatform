@@ -12,16 +12,16 @@ Use the repository's checks and existing module patterns when changing code. `pa
 Run the named scripts before submitting a change:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test:unit
-pnpm test:integration
+bun run lint
+bun run typecheck
+bun run test:unit
+bun run test:integration
 ```
 
-`pnpm format` applies the Ultracite fixes. The integration suite needs its PostgreSQL test database.
+`bun run format` applies the Ultracite fixes. The integration suite needs its PostgreSQL test database.
 
 <Callout type="warn">
-Outside CI, `pnpm test:e2e` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running the command; it does not read the `.env` file for this.
+Outside CI, `bun run test:e2e` runs `prisma migrate reset --force` and reseeds the database that `DATABASE_URL` names in the shell running the command; it does not read the `.env` file for this.
 It refuses to reset unless that database's name ends `_test` or `_e2e`, or `E2E_ALLOW_RESET=1` is set.
 To run it, start the `postgres-test` service (port 5433), create a database whose name ends `_e2e` in it, stop any server on port 3000 (or set `E2E_BASE_URL`), and set `DATABASE_URL` to that database in the shell.
 </Callout>
@@ -46,7 +46,7 @@ Most source files use kebab case, exported React components use PascalCase, and 
 
 Use the structured `logger` in `lib/logger.ts` for application events and errors. A child logger can bind a component name. Supply useful fields without placing secrets or raw credentials in a log entry. Keep comments for a rule, trade-off or surprising behaviour that the code alone does not explain.
 
-For changes to documented API routes, run `pnpm docs:generate` and include the updated `public/openapi.json`; CI checks for drift.
+For changes to documented API routes, run `bun run docs:generate` and include the updated `public/openapi.json`; CI checks for drift.
 
 ## Tests
 

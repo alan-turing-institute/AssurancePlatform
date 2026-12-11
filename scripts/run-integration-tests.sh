@@ -35,4 +35,4 @@ if ! pg_isready -h "$PG_HOST" -p "$PG_PORT" -q 2>/dev/null; then
   exit 0
 fi
 
-pnpm run test:integration
+bun run test:integration
