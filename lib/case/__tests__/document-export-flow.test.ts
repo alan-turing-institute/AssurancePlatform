@@ -3,7 +3,16 @@ import { toPng } from "html-to-image";
 import JSZip from "jszip";
 import type { Edge, Node } from "reactflow";
 import { getNodesBounds } from "reactflow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import { getElkEngine } from "@/lib/case/elk-engine";
 import type { ExportFormat, TemplatePreset } from "@/lib/export";
 import {
 	canvasBlock,
@@ -186,6 +195,11 @@ function logoResponse(ok: boolean) {
 		blob: () => Promise.resolve(new Blob([Buffer.from(TINY_PNG, "base64")])),
 	};
 }
+
+// The layout engine loads on first use; load it before the fake clock starts so the export's waits do not run out first.
+beforeAll(async () => {
+	await getElkEngine();
+});
 
 beforeEach(() => {
 	useExportClock();
