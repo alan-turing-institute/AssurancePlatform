@@ -29,10 +29,14 @@ export function createWorkerEngine(
 		new ELK({
 			workerFactory: () => {
 				const worker = makeWorker();
-				worker.addEventListener("error", () => {
+				const fail = () => {
 					workerFailed = true;
+					// Free the failed worker so it stops holding memory and computing.
+					worker.terminate();
 					failPending(new Error("The layout worker failed"));
-				});
+				};
+				worker.addEventListener("error", fail);
+				worker.addEventListener("messageerror", fail);
 				return worker;
 			},
 		});

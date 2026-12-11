@@ -11,9 +11,28 @@ class SilentWorker extends EventTarget {
 	postMessage() {
 		// No reply: the layout stays pending until the worker errors.
 	}
+	terminate = vi.fn();
 }
 
 describe("the worker layout engine", () => {
+	it.each([
+		"error",
+		"messageerror",
+	])("terminates the worker on a %s event", async (type) => {
+		const worker = new SilentWorker();
+		const fallback = { layout: vi.fn().mockResolvedValue(laidOut) };
+		const engine = createWorkerEngine(
+			() => worker as unknown as Worker,
+			async () => fallback
+		);
+
+		const result = engine.layout(graph);
+		worker.dispatchEvent(new Event(type));
+
+		expect(await result).toBe(laidOut);
+		expect(worker.terminate).toHaveBeenCalledTimes(1);
+	});
+
 	it("runs the pending layout on the fallback when the worker errors", async () => {
 		const worker = new SilentWorker();
 		const fallback = { layout: vi.fn().mockResolvedValue(laidOut) };
