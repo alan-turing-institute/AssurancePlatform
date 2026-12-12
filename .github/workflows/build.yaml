@@ -861,7 +861,8 @@ jobs:
           tags: tea-image-check:${{ matrix.runtime }}
           build-args: |
             RUNTIME=${{ matrix.runtime }}
-            DATABASE_URL=postgresql://build:build@localhost:5432/build
+          # The build record stays minimal.
+          provenance: mode=min
           cache-from: type=gha,scope=image-${{ matrix.runtime }}
           cache-to: type=gha,scope=image-${{ matrix.runtime }},mode=max
           platforms: linux/amd64
@@ -1471,13 +1472,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             RUNTIME=bun
-            GITHUB_APP_CLIENT_ID=${{ secrets.GH_APP_CLIENT_ID_STAGING }}
-            GITHUB_APP_CLIENT_SECRET=${{ secrets.GH_APP_CLIENT_SECRET_STAGING }}
-            GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID_STAGING }}
-            GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET_STAGING }}
-            NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET_STAGING }}
-            NEXTAUTH_URL=${{ secrets.NEXTAUTH_URL_STAGING }}
-            DATABASE_URL=postgresql://build:build@localhost:5432/build
+          # The build record stays minimal.
+          provenance: mode=min
           cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun
           cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun,mode=max
           platforms: linux/amd64
