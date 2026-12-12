@@ -17,15 +17,6 @@ FROM node:20-alpine AS base-node
 FROM node:20-bookworm-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 AS base-bun
 FROM base-${RUNTIME} AS base
 
-# Declare build arguments
-ARG GITHUB_APP_CLIENT_ID
-ARG GITHUB_APP_CLIENT_SECRET
-ARG GOOGLE_CLIENT_ID
-ARG GOOGLE_CLIENT_SECRET
-ARG NEXTAUTH_SECRET
-ARG NEXTAUTH_URL
-ARG DATABASE_URL
-
 # 1. Install dependencies only when needed
 FROM base AS deps
 
@@ -43,15 +34,6 @@ RUN bun install --frozen-lockfile
 # 2. Rebuild the source code only when needed
 FROM base AS builder
 
-# Redeclare build arguments (ARGs don't carry over between stages)
-ARG GITHUB_APP_CLIENT_ID
-ARG GITHUB_APP_CLIENT_SECRET
-ARG GOOGLE_CLIENT_ID
-ARG GOOGLE_CLIENT_SECRET
-ARG NEXTAUTH_SECRET
-ARG NEXTAUTH_URL
-ARG DATABASE_URL
-
 # Install dependencies needed for compatibility (Alpine only)
 RUN if command -v apk >/dev/null; then apk add --no-cache libc6-compat; fi
 
@@ -60,14 +42,8 @@ COPY --from=bun --link /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=deps --link /app/node_modules ./node_modules
 COPY --link . .
 
-# Expose the build arguments as environment variables for the build process
-ENV GITHUB_APP_CLIENT_ID=${GITHUB_APP_CLIENT_ID}
-ENV GITHUB_APP_CLIENT_SECRET=${GITHUB_APP_CLIENT_SECRET}
-ENV GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
-ENV GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
-ENV NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
-ENV NEXTAUTH_URL=${NEXTAUTH_URL}
-ENV DATABASE_URL=${DATABASE_URL}
+# The build takes no sign-in or session settings: the application reads them
+# only when the container runs, so none is declared as a build argument.
 
 # Note: Documentation is built as part of Next.js (Fumadocs integration)
 # No separate tea-docs build step needed
