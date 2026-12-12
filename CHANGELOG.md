@@ -9,6 +9,16 @@ All notable changes to the TEA Platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.1](https://github.com/alan-turing-institute/AssurancePlatform/compare/v0.10.0...v0.10.1) (2026-12-12)
+
+### ✅ Tests
+
+* require the image build to take no build arguments ([8c3150f](https://github.com/alan-turing-institute/AssurancePlatform/commit/8c3150f36b26fb012f629cb28b6926ec84144776))
+
+### 👷 Build System
+
+* pass no sign-in settings at image build time and use the minimal build record ([00a694f](https://github.com/alan-turing-institute/AssurancePlatform/commit/00a694fda8d87faf00fbd6ccbff64bc9f646953c))
+
 ## [0.10.0](https://github.com/alan-turing-institute/AssurancePlatform/compare/v0.9.0...v0.10.0) (2026-12-05)
 
 ### ✨ Features
