@@ -40,6 +40,15 @@ const buildSteps = allSteps.filter((step) =>
 
 const ALLOWED_BUILD_ARGS = ["RUNTIME"];
 
+const RUNTIME_VALUE = /^(node|bun|\$\{\{\s*matrix\.runtime\s*\}\})$/;
+
+const EXTRA_BUILD_INPUT_KEYS = [
+	"secrets",
+	"secret-envs",
+	"secret-files",
+	"build-contexts",
+];
+
 const SETTING_ARG_LINE =
 	/^ARG\s+(GITHUB_APP_CLIENT_ID|GITHUB_APP_CLIENT_SECRET|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|NEXTAUTH_SECRET|NEXTAUTH_URL)\b/i;
 
@@ -51,8 +60,11 @@ describe("image build configuration", () => {
 	it("passes only the runtime selector as a build argument on any build-and-push step", () => {
 		const offending = buildSteps.flatMap((step) => {
 			const raw = step.with?.["build-args"];
-			if (typeof raw !== "string") {
+			if (raw === undefined) {
 				return [];
+			}
+			if (typeof raw !== "string") {
+				return [`${step.name}: build-args is not a string`];
 			}
 			return raw
 				.split("\n")
@@ -62,10 +74,9 @@ describe("image build configuration", () => {
 					const eq = line.indexOf("=");
 					const name = eq === -1 ? line : line.slice(0, eq);
 					const value = eq === -1 ? "" : line.slice(eq + 1);
-					return !ALLOWED_BUILD_ARGS.includes(name) ||
-						value.includes("secrets.")
-						? [`${step.name}: ARG ${name}`]
-						: [];
+					return ALLOWED_BUILD_ARGS.includes(name) && RUNTIME_VALUE.test(value)
+						? []
+						: [`${step.name}: ARG ${name}`];
 				});
 		});
 
@@ -76,10 +87,26 @@ describe("image build configuration", () => {
 		const offending = allSteps.flatMap((step) => {
 			const script = step.run ?? "";
 			const bad = [...script.matchAll(/--build-arg(?:\s+|=)(\S*)/g)].filter(
-				(match) => !(match[1] ?? "").startsWith("RUNTIME=")
+				(match) => {
+					const arg = match[1] ?? "";
+					return !(
+						arg.startsWith("RUNTIME=") &&
+						RUNTIME_VALUE.test(arg.slice("RUNTIME=".length))
+					);
+				}
 			);
 			return bad.length > 0 ? [step.name ?? script] : [];
 		});
+
+		expect(offending).toEqual([]);
+	});
+
+	it("passes no other build inputs to any build-and-push step", () => {
+		const offending = buildSteps.flatMap((step) =>
+			EXTRA_BUILD_INPUT_KEYS.filter(
+				(key) => step.with !== undefined && key in step.with
+			).map((key) => `${step.name}: ${key}`)
+		);
 
 		expect(offending).toEqual([]);
 	});
