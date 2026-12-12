@@ -1,0 +1,8 @@
+or {
+	`Bun.$_`,
+	`import $_ from "bun"`,
+	`import $_ from "bun:$_"`,
+	`import "bun:$_"`
+} as $api where {
+	register_diagnostic(span=$api, message="Bun-only API in application code — the server runs on Node or Bun, so use the Node or web-standard equivalent. Bun's runtime is only for scripts and tooling.")
+}

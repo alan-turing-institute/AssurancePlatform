@@ -146,6 +146,24 @@
       }
     },
     {
+      "includes": [
+        "app/**",
+        "actions/**",
+        "components/**",
+        "config/**",
+        "hooks/**",
+        "lib/**",
+        "providers/**",
+        "store/**",
+        "instrumentation.ts",
+        "proxy.ts",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/__tests__/**"
+      ],
+      "plugins": ["./lint-rules/no-bun-only-api.grit"]
+    },
+    {
       "includes": ["lib/schemas/**"],
       "plugins": ["./lint-rules/no-bare-zod-object.grit"]
     },

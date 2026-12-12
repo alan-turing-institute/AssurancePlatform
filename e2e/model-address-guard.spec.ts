@@ -35,11 +35,14 @@ interface TestResult {
 }
 
 /** Listens on every local address, IPv6 and IPv4 together where the host has IPv6. */
-async function listenOnLoopback(listener: Server): Promise<number> {
+async function listenOnLoopback(
+	listener: Server,
+	wantedPort = 0
+): Promise<number> {
 	const listen = (host: string) =>
 		new Promise<void>((resolve, reject) => {
 			listener.once("error", reject);
-			listener.listen(0, host, () => {
+			listener.listen(wantedPort, host, () => {
 				listener.off("error", reject);
 				resolve();
 			});
@@ -146,6 +149,48 @@ test.describe("model address guard on the built server", () => {
 				description:
 					"The server is on another host, so its connections cannot reach this test's listener.",
 			});
+		}
+	});
+
+	test("connects an operator-listed name to the address its lookup approved", async ({
+		request,
+	}, info) => {
+		// playwright.config.ts starts the server with this origin on
+		// TEA_MODELS_LOCAL_ADDRESSES; a server started some other way is not
+		// told about it, so the test cannot run there.
+		if (!(process.env.E2E_LISTED_MODEL_PORT && serverIsOnThisMachine(info))) {
+			info.annotations.push({
+				type: "skipped assertion",
+				description:
+					"The server was not told about a listed address, or is on another host.",
+			});
+			return;
+		}
+		const listedPort = Number(process.env.E2E_LISTED_MODEL_PORT);
+		const peers: { local: string | undefined }[] = [];
+		const listed = createServer((socket) => {
+			peers.push({ local: socket.localAddress });
+			socket.destroy();
+		});
+		await listenOnLoopback(listed, listedPort);
+		try {
+			await withTestedConnection(
+				request,
+				`http://localhost:${listedPort}`,
+				(result) => {
+					expect(result.ok).toBe(false);
+				}
+			);
+		} finally {
+			await new Promise<void>((resolve) => listed.close(() => resolve()));
+		}
+		// The name `localhost` is not refused, because the operator listed it,
+		// and the connection arrives on the loopback address the lookup
+		// returned for it: the listener sees the server itself, at an address
+		// the guard's lookup approved.
+		expect(peers.length).toBeGreaterThan(0);
+		for (const peer of peers) {
+			expect(["127.0.0.1", "::1", "::ffff:127.0.0.1"]).toContain(peer.local);
 		}
 	});
 

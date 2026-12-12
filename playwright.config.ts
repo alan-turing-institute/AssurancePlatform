@@ -7,6 +7,25 @@ import { defineConfig, devices } from "@playwright/test";
 const externalBaseURL = process.env.E2E_BASE_URL || undefined;
 const baseURL = externalBaseURL ?? "http://localhost:3000";
 
+// With CI set, the suite starts the standalone production server itself.
+// TEA_SERVER_RUNTIME picks the runtime that runs it: "node" (the default) or
+// "bun". The tests themselves always run on Node.
+const serverRuntime = process.env.TEA_SERVER_RUNTIME || "node";
+if (serverRuntime !== "node" && serverRuntime !== "bun") {
+	throw new Error(
+		`TEA_SERVER_RUNTIME must be "node" or "bun", not "${serverRuntime}"`
+	);
+}
+
+// The one origin a server started by this suite may reach over plain http on
+// this machine (TEA_MODELS_LOCAL_ADDRESSES); e2e/model-address-guard.spec.ts
+// listens on this port. Workers inherit the variable set here. Against an
+// external server, set E2E_LISTED_MODEL_PORT to the port of the origin that
+// server was started with, or leave it unset to skip that one test.
+if (!externalBaseURL) {
+	process.env.E2E_LISTED_MODEL_PORT ||= "47811";
+}
+
 export default defineConfig({
 	globalSetup: "./e2e/global-setup.ts",
 	testDir: "./e2e",
@@ -51,9 +70,12 @@ export default defineConfig({
 		: {
 				webServer: {
 					command: process.env.CI
-						? "node .next/standalone/server.js"
+						? `${serverRuntime} .next/standalone/server.js`
 						: "bun run dev",
 					url: baseURL,
+					env: {
+						TEA_MODELS_LOCAL_ADDRESSES: `http://localhost:${process.env.E2E_LISTED_MODEL_PORT}`,
+					},
 					reuseExistingServer: !process.env.CI,
 					timeout: 120_000,
 				},
