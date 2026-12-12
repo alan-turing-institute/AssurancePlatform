@@ -35,11 +35,14 @@ interface TestResult {
 }
 
 /** Listens on every local address, IPv6 and IPv4 together where the host has IPv6. */
-async function listenOnLoopback(listener: Server): Promise<number> {
+async function listenOnLoopback(
+	listener: Server,
+	wantedPort = 0
+): Promise<number> {
 	const listen = (host: string) =>
 		new Promise<void>((resolve, reject) => {
 			listener.once("error", reject);
-			listener.listen(0, host, () => {
+			listener.listen(wantedPort, host, () => {
 				listener.off("error", reject);
 				resolve();
 			});
@@ -146,6 +149,44 @@ test.describe("model address guard on the built server", () => {
 				description:
 					"The server is on another host, so its connections cannot reach this test's listener.",
 			});
+		}
+	});
+
+	test("lets an operator-listed origin through the guarded connection to this machine", async ({
+		request,
+	}, info) => {
+		// playwright.config.ts gives E2E_LISTED_MODEL_PORT, and starts the
+		// server with that origin on TEA_MODELS_LOCAL_ADDRESSES, only when the
+		// suite starts the server itself. A server reused from outside CI, or
+		// one on another host, was never told about the origin.
+		info.skip(
+			!(process.env.E2E_LISTED_MODEL_PORT && serverIsOnThisMachine(info)),
+			"The suite did not start the server with a listed address, or the server is on another host."
+		);
+		const listedPort = Number(process.env.E2E_LISTED_MODEL_PORT);
+		const peers: { local: string | undefined }[] = [];
+		const listed = createServer((socket) => {
+			peers.push({ local: socket.localAddress });
+			socket.destroy();
+		});
+		await listenOnLoopback(listed, listedPort);
+		try {
+			await withTestedConnection(
+				request,
+				`http://localhost:${listedPort}`,
+				(result) => {
+					expect(result.ok).toBe(false);
+				}
+			);
+		} finally {
+			await new Promise<void>((resolve) => listed.close(() => resolve()));
+		}
+		// The name `localhost` is not refused, because the operator listed it,
+		// and a connection from this server reaches the listener on a loopback
+		// address.
+		expect(peers.length).toBeGreaterThan(0);
+		for (const peer of peers) {
+			expect(["127.0.0.1", "::1", "::ffff:127.0.0.1"]).toContain(peer.local);
 		}
 	});
 

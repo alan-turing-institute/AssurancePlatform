@@ -303,13 +303,15 @@ jobs:
 
   # --- Test jobs ---
   #
-  # `unit` (three shards), `integration` and `e2e` run in parallel; none reads
-  # another's output. `coverage` merges the unit shard reports with the
-  # integration coverage once both have finished, and `test` ("Run Tests", the
-  # required check) reports the combined verdict. `structural-quality` and
-  # `docker-build` read only `needs.test.result`.
+  # `unit` (three shards), `integration`, `e2e` (once per runtime) and `image`
+  # (once per runtime) run in parallel; none reads another's output.
+  # `coverage` merges the unit shard reports with the integration coverage
+  # once both have finished, and `test` ("Run Tests", the required check)
+  # reports the combined verdict of `unit`, `integration`, `e2e`, `image` and
+  # `coverage`. `structural-quality`, `docker-build` and `docker-build-bun`
+  # read only `needs.test.result`.
   #
-  # All five jobs share one condition. `changes` runs on every event and is
+  # All six jobs share one condition. `changes` runs on every event and is
   # never skipped, so the way `needs` propagates a skip (a dependent job is
   # skipped when a needed job is skipped UNLESS its `if:` holds a
   # status-check function; GitHub docs and actions/runner#2205, where
@@ -319,10 +321,10 @@ jobs:
   # matters: a failed or skipped test job must not skip them silently. They
   # run, and fail, or the shared condition skips them together with the rest.
   #
-  # The four working jobs open with `!cancelled()`. `test` opens with
+  # The five working jobs open with `!cancelled()`. `test` opens with
   # always() instead (see its comment), so after a cancellation it reaches its
   # result step and fails on any test job that is not `success`. A cancelled
-  # `unit`, `integration`, `e2e` or `coverage` job therefore fails "Run
+  # `unit`, `integration`, `e2e`, `image` or `coverage` job therefore fails "Run
   # Tests", and `coverage` needs no always() of its own.
   #
   # Fail CLOSED: `!cancelled()` means this only skips evaluation if the
@@ -598,11 +600,19 @@ jobs:
           if-no-files-found: error
 
   e2e:
-    name: E2E and page check
+    name: E2E and page check (${{ matrix.runtime }})
     needs: [changes]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The same build is tested twice: the standalone server runs on Node, then
+    # on Bun. TEA_SERVER_RUNTIME (below) is the one setting that picks which,
+    # for both the browser tests and the page check. A failing leg does not
+    # cancel the other, so one run shows both results.
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [node, bun]
     permissions:
       contents: read
 
@@ -628,6 +638,7 @@ jobs:
       NEXTAUTH_URL: http://localhost:3000
       SEED_USER_PASSWORD: ${{ secrets.SEED_USER_PASSWORD }}
       USE_LOCAL_STORAGE: "true"
+      TEA_SERVER_RUNTIME: ${{ matrix.runtime }}
 
     steps:
       - name: Checkout repository
@@ -734,7 +745,7 @@ jobs:
       - name: Check every page loads
         # Reuses the storage state e2e's "setup" project (auth.setup.ts) wrote
         # above, so this never types a password. playwright.config.ts's own
-        # webServer (node .next/standalone/server.js, the same standalone
+        # webServer (<runtime> .next/standalone/server.js, the same standalone
         # build the E2E step just used) is stopped by Playwright when "Run
         # E2E tests" exits, so it must be started again here the same way —
         # DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL etc. all come from this
@@ -750,7 +761,7 @@ jobs:
             exit 1
           fi
 
-          node .next/standalone/server.js &
+          "$TEA_SERVER_RUNTIME" .next/standalone/server.js &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
@@ -796,7 +807,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.runtime }}
           path: playwright-report/
           retention-days: 14
 
@@ -804,7 +815,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: test-results
+          name: test-results-${{ matrix.runtime }}
           path: test-results/
           retention-days: 14
 
@@ -812,10 +823,52 @@ jobs:
         uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: check-pages
+          name: check-pages-${{ matrix.runtime }}
           path: check-pages.json
           retention-days: 14
           if-no-files-found: ignore
+
+  image:
+    name: Image builds and starts (${{ matrix.runtime }})
+    needs: [changes]
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Builds each runtime's image without pushing it, then starts it against a
+    # throwaway Postgres (scripts/check-image.sh): migrations apply, /api/health
+    # answers 200, the address guard's self-check passes, and the Bun image's
+    # Prisma matches bun.lock and has no Node in it.
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [node, bun]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image (not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: true
+          tags: tea-image-check:${{ matrix.runtime }}
+          build-args: |
+            RUNTIME=${{ matrix.runtime }}
+          # The build record stays minimal.
+          provenance: mode=min
+          cache-from: type=gha,scope=image-${{ matrix.runtime }}
+          cache-to: type=gha,scope=image-${{ matrix.runtime }},mode=max
+          platforms: linux/amd64
+
+      - name: Start the image and check it
+        run: bash scripts/check-image.sh tea-image-check:${{ matrix.runtime }} ${{ matrix.runtime }}
 
   coverage:
     name: Merge coverage
@@ -992,7 +1045,7 @@ jobs:
 
   test:
     name: Run Tests
-    needs: [changes, unit, integration, e2e, coverage]
+    needs: [changes, unit, integration, e2e, image, coverage]
     # The required check. Branch protection matches on this `name:`, so it
     # stays "Run Tests"; the matrix job above is deliberately named
     # differently, because a matrix job reports as "<name> (<n>)" and would
@@ -1019,10 +1072,11 @@ jobs:
           UNIT_RESULT: ${{ needs.unit.result }}
           INTEGRATION_RESULT: ${{ needs.integration.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
+          IMAGE_RESULT: ${{ needs.image.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
         run: |
           failed=0
-          for entry in "unit:$UNIT_RESULT" "integration:$INTEGRATION_RESULT" "e2e:$E2E_RESULT" "coverage:$COVERAGE_RESULT"; do
+          for entry in "unit:$UNIT_RESULT" "integration:$INTEGRATION_RESULT" "e2e:$E2E_RESULT" "image:$IMAGE_RESULT" "coverage:$COVERAGE_RESULT"; do
             job="${entry%%:*}"
             result="${entry#*:}"
             if [ "$result" != "success" ]; then
@@ -1366,6 +1420,62 @@ jobs:
           provenance: mode=min
           cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache
           cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache,mode=max
+          platforms: linux/amd64
+
+  # The Bun image is pushed under its own tag, from its own job, so the staging
+  # deploy never waits on it or fails with it: `deploy` does not need this job,
+  # and the `staging` tag stays on the Node image's digest.
+  docker-build-bun:
+    name: Build and Push Docker Image (Bun)
+    needs: [validate, test]
+    # explicit needs-success checks, as in docker-build
+    if: >-
+      !cancelled() &&
+      needs.validate.result == 'success' &&
+      needs.test.result == 'success' &&
+      github.ref == 'refs/heads/staging' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=staging-bun-{{date 'YYYY-MM-DD'}}-{{sha}}
+
+      - name: Build and push Docker image (Bun runtime)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            RUNTIME=bun
+          # The build record stays minimal.
+          provenance: mode=min
+          cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun
+          cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun,mode=max
           platforms: linux/amd64
 
   deploy:

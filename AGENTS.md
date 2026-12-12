@@ -73,7 +73,11 @@ Never use `docker compose down -v`: it destroys the dev database volume.
 
 `bun run build` creates a standalone Next.js build.
 `bun run start` runs `node server.js` and assumes the packaged standalone layout; it is not a repository-root preview command.
-CI starts `node .next/standalone/server.js` after copying `public/` and `.next/static/` into the standalone tree; Docker packages the same layout.
+CI starts `.next/standalone/server.js` with Node or Bun, as `TEA_SERVER_RUNTIME` says, after copying `public/` and `.next/static/` into the standalone tree; Docker packages the same layout.
+The standalone server runs on Node or on Bun; the build, the tests and the tools always run on Node.
+`TEA_SERVER_RUNTIME` (`node` by default, or `bun`) picks the runtime that starts it in `playwright.config.ts`, the page check in CI and `scripts/serve-production-build.sh`; CI runs the browser tests and the page check on both.
+The Docker build argument `RUNTIME` (`node` by default, or `bun`) picks the image: `docker build .` runs `node server.js` on Node, and `docker build --build-arg RUNTIME=bun .` runs `bun server.js` on Bun with no Node in the image.
+Application code must run on both, so the `Bun` global and `bun:` imports are refused by Biome in application folders.
 
 ## Server architecture and permissions
 

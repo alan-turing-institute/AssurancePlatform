@@ -1,0 +1,14 @@
+or {
+	JsStaticMemberExpression(object=`Bun`),
+	JsComputedMemberExpression(object=`Bun`),
+	`globalThis.Bun`,
+	`typeof Bun`,
+	`$_ = Bun`,
+	JsModuleSource() as $source where {
+		$source <: r"^[\"']bun(?:\:[^\"']*)?[\"']$"
+	},
+	`import($source)` where { $source <: r"^[\"']bun(?:\:[^\"']*)?[\"']$" },
+	`require($source)` where { $source <: r"^[\"']bun(?:\:[^\"']*)?[\"']$" }
+} as $api where {
+	register_diagnostic(span=$api, message="Bun-only API in application code — the server runs on Node or Bun, so use the Node or web-standard equivalent. Bun's runtime is only for scripts and tooling.")
+}

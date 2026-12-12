@@ -28,6 +28,25 @@ The [Case Assistant page](/docs/technical-guide/architecture/case-assistant) des
 
 Email uses `ACS_CONNECTION_STRING` and `ACS_SENDER_ADDRESS` when configured. The scheduled maintenance routes use `CRON_SECRET`; the compose file does not pass it. See the [deployment overview](/docs/technical-guide/deployment) for the variable list.
 
+## Choose the runtime
+
+The server can run on Node or on Bun.
+The Dockerfile takes a build argument, `RUNTIME`, that defaults to `node`:
+
+```bash
+docker build .                              # Node image: node server.js
+docker build --build-arg RUNTIME=bun .      # Bun image: bun server.js
+```
+
+Both images are built from the same source, run as the same non-root user, listen on port 3000 and start with the same `docker-entrypoint.sh`.
+The Bun image has no Node in it, and its migration tool is installed at the same Prisma version as the application.
+The script reads `TEA_SERVER_RUNTIME`, which the Bun image sets to `bun`, to choose the runtime for the migrations and the server; do not set it yourself.
+The Build workflow pushes only Node images under the usual tags, and the `staging` tag points at a Node image.
+After a merge to `staging` it also pushes a Bun image, under the single tag `staging-bun-<date>-<sha>`.
+The workflow publishes no Bun image for any other branch.
+
+To start a standalone build outside Docker on either runtime, run `node .next/standalone/server.js` or `bun .next/standalone/server.js` from the repository root, after copying `public/` and `.next/static/` into the standalone folder.
+
 ## Start and update
 
 After setting the image and the deployment settings, start the stack with the production compose file:

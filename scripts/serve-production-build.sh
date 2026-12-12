@@ -5,6 +5,9 @@
 #   serve-production-build.sh up <port>    build, seed a fresh database, start
 #   serve-production-build.sh down <port>  stop the server and drop its database
 #
+# The build always runs on Node. TEA_SERVER_RUNTIME=bun starts the standalone
+# server on Bun instead of the default, Node.
+#
 # Everything this script creates is disposable and local:
 #   - the database lives on the `postgres-test` container (port 5433,
 #     docker-compose.local.yml). It is created fresh on every `up`, named
@@ -30,6 +33,12 @@ usage() { echo "usage: $0 up|down <port>" >&2; exit 2; }
 [[ $# -eq 2 ]] || usage
 action=$1; port=$2
 [[ "$port" =~ ^[0-9]+$ ]] || { echo "refusing: port must be numeric" >&2; exit 2; }
+
+# The runtime that runs the standalone server: node (the default) or bun.
+# Only `up` uses it; `down` recognises either by the server.js on the command line.
+server_runtime="${TEA_SERVER_RUNTIME:-node}"
+[[ "$server_runtime" == "node" || "$server_runtime" == "bun" ]] \
+	|| { echo "refusing: TEA_SERVER_RUNTIME must be node or bun" >&2; exit 2; }
 
 state_file="$STATE_DIR/${port}.state"
 mkdir -p "$STATE_DIR"
@@ -155,7 +164,7 @@ echo "== 6/6 start standalone server on :$port"
 # startup, so that's where this server's process.cwd() resolves to), which is disposable with
 # everything else this script creates.
 DATABASE_URL="$db_url" NEXTAUTH_SECRET="$secret" NEXTAUTH_URL="http://localhost:${port}" PORT="$port" HOSTNAME=127.0.0.1 \
-	USE_LOCAL_STORAGE=true nohup node "$REPO_ROOT/.next/standalone/server.js" >"$server_log" 2>&1 &
+	USE_LOCAL_STORAGE=true nohup "$server_runtime" "$REPO_ROOT/.next/standalone/server.js" >"$server_log" 2>&1 &
 pid=$!
 cat >"$state_file" <<EOF
 PID=$pid
