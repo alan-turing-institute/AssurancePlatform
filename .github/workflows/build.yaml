@@ -303,13 +303,15 @@ jobs:
 
   # --- Test jobs ---
   #
-  # `unit` (three shards), `integration` and `e2e` run in parallel; none reads
-  # another's output. `coverage` merges the unit shard reports with the
-  # integration coverage once both have finished, and `test` ("Run Tests", the
-  # required check) reports the combined verdict. `structural-quality` and
-  # `docker-build` read only `needs.test.result`.
+  # `unit` (three shards), `integration`, `e2e` (once per runtime) and `image`
+  # (once per runtime) run in parallel; none reads another's output.
+  # `coverage` merges the unit shard reports with the integration coverage
+  # once both have finished, and `test` ("Run Tests", the required check)
+  # reports the combined verdict of `unit`, `integration`, `e2e`, `image` and
+  # `coverage`. `structural-quality`, `docker-build` and `docker-build-bun`
+  # read only `needs.test.result`.
   #
-  # All five jobs share one condition. `changes` runs on every event and is
+  # All six jobs share one condition. `changes` runs on every event and is
   # never skipped, so the way `needs` propagates a skip (a dependent job is
   # skipped when a needed job is skipped UNLESS its `if:` holds a
   # status-check function; GitHub docs and actions/runner#2205, where
@@ -319,10 +321,10 @@ jobs:
   # matters: a failed or skipped test job must not skip them silently. They
   # run, and fail, or the shared condition skips them together with the rest.
   #
-  # The four working jobs open with `!cancelled()`. `test` opens with
+  # The five working jobs open with `!cancelled()`. `test` opens with
   # always() instead (see its comment), so after a cancellation it reaches its
   # result step and fails on any test job that is not `success`. A cancelled
-  # `unit`, `integration`, `e2e` or `coverage` job therefore fails "Run
+  # `unit`, `integration`, `e2e`, `image` or `coverage` job therefore fails "Run
   # Tests", and `coverage` needs no always() of its own.
   #
   # Fail CLOSED: `!cancelled()` means this only skips evaluation if the
@@ -1413,39 +1415,6 @@ jobs:
           cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache,mode=max
           platforms: linux/amd64
 
-      # The Bun image is pushed under its own tag only. The staging tag, and so
-      # the deploy job, stays on the Node image's digest above.
-      - name: Extract metadata (Bun image, staging)
-        if: github.ref == 'refs/heads/staging'
-        id: meta-bun
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=staging-bun-{{date 'YYYY-MM-DD'}}-{{sha}}
-
-      - name: Build and push Docker image (Staging branch, Bun runtime)
-        if: github.ref == 'refs/heads/staging'
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: ${{ steps.meta-bun.outputs.tags }}
-          labels: ${{ steps.meta-bun.outputs.labels }}
-          build-args: |
-            RUNTIME=bun
-            GITHUB_APP_CLIENT_ID=${{ secrets.GH_APP_CLIENT_ID_STAGING }}
-            GITHUB_APP_CLIENT_SECRET=${{ secrets.GH_APP_CLIENT_SECRET_STAGING }}
-            GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID_STAGING }}
-            GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET_STAGING }}
-            NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET_STAGING }}
-            NEXTAUTH_URL=${{ secrets.NEXTAUTH_URL_STAGING }}
-            DATABASE_URL=postgresql://build:build@localhost:5432/build
-          cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun
-          cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun,mode=max
-          platforms: linux/amd64
-
       - name: Build and push Docker image (PR/other branches)
         if: github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging'
         uses: docker/build-push-action@v7
@@ -1465,6 +1434,67 @@ jobs:
             DATABASE_URL=postgresql://build:build@localhost:5432/build
           cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache
           cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache,mode=max
+          platforms: linux/amd64
+
+  # The Bun image is pushed under its own tag, from its own job, so the staging
+  # deploy never waits on it or fails with it: `deploy` does not need this job,
+  # and the `staging` tag stays on the Node image's digest.
+  docker-build-bun:
+    name: Build and Push Docker Image (Bun)
+    needs: [validate, test]
+    # explicit needs-success checks, as in docker-build
+    if: >-
+      !cancelled() &&
+      needs.validate.result == 'success' &&
+      needs.test.result == 'success' &&
+      github.ref == 'refs/heads/staging' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=staging-bun-{{date 'YYYY-MM-DD'}}-{{sha}}
+
+      - name: Build and push Docker image (Bun runtime)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            RUNTIME=bun
+            GITHUB_APP_CLIENT_ID=${{ secrets.GH_APP_CLIENT_ID_STAGING }}
+            GITHUB_APP_CLIENT_SECRET=${{ secrets.GH_APP_CLIENT_SECRET_STAGING }}
+            GOOGLE_CLIENT_ID=${{ secrets.GOOGLE_CLIENT_ID_STAGING }}
+            GOOGLE_CLIENT_SECRET=${{ secrets.GOOGLE_CLIENT_SECRET_STAGING }}
+            NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET_STAGING }}
+            NEXTAUTH_URL=${{ secrets.NEXTAUTH_URL_STAGING }}
+            DATABASE_URL=postgresql://build:build@localhost:5432/build
+          cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun
+          cache-to: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:cache-bun,mode=max
           platforms: linux/amd64
 
   deploy:

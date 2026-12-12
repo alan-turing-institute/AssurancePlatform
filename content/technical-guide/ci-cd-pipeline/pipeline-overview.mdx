@@ -21,6 +21,11 @@ The unit tests are split into three shards, named `Unit tests (shard 1/3)` to `U
 Each shard runs a third of the unit suite and uploads a Vitest blob report.
 The `Integration tests` job runs the integration project against its own PostgreSQL service and uploads its coverage.
 The `E2E and page check` job migrates and seeds a fresh database, checks that the migrations match the Prisma schema, builds the standalone app, runs the Playwright journeys and then checks that every page loads.
+It runs once for each server runtime, `node` and `bun`, as two parallel jobs; the build is the same and only the runtime that starts the standalone server differs.
+A failure in one runtime does not cancel the other.
+The `Image builds and starts` job also runs once for each runtime.
+It builds that runtime's Docker image without pushing it, starts the image against a throwaway PostgreSQL database, and checks that the migrations apply, `/api/health` answers 200, the model address guard's start-up self-check passes and the server runs as the unprivileged user.
+For the Bun image it also checks that Prisma matches the version in `bun.lock` and that the image holds no Node.
 
 The `Merge coverage` job waits for the unit shards and the integration job.
 It fails unless all three blob reports arrived, merges them, and applies the coverage thresholds in `vitest.config.ts` to the merged unit coverage.
@@ -32,8 +37,10 @@ The `Structural Quality (blocking)` job uses fallow on pull requests and consume
 `.github/workflows/fallow.yml` is a retired manual-only placeholder; the active gate is in `build.yaml`.
 
 After validation and tests succeed, push and manual-dispatch runs build and push a Docker image to GHCR.
-Pull requests do not build an image.
-A `staging` build pushes the image under `staging-<short SHA>` and a dated tag, and never moves the `staging` tag itself.
+Pull requests build and start both runtimes' images in the `Image builds and starts` job but push nothing.
+A `staging` build pushes the Node image under `staging-<short SHA>` and a dated tag, and never moves the `staging` tag itself.
+A separate job on `staging` also pushes the Bun image under `staging-bun-<date>-<short SHA>`.
+The deployment job does not wait for that job, and the `staging` tag stays on the Node image.
 For `main`, the deployment job calls the production Azure webhook and then checks `/api/health`.
 For `staging`, the deployment job first reads the commit recorded on the image that the `staging` tag points at, and asks GitHub how this run's commit compares with it.
 Staging deployments queue in the order they arrive, which is not always commit order, so this check stops an older commit from replacing a newer one.

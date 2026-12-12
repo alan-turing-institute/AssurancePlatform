@@ -152,20 +152,17 @@ test.describe("model address guard on the built server", () => {
 		}
 	});
 
-	test("connects an operator-listed name to the address its lookup approved", async ({
+	test("lets an operator-listed origin through the guarded connection to this machine", async ({
 		request,
 	}, info) => {
-		// playwright.config.ts starts the server with this origin on
-		// TEA_MODELS_LOCAL_ADDRESSES; a server started some other way is not
-		// told about it, so the test cannot run there.
-		if (!(process.env.E2E_LISTED_MODEL_PORT && serverIsOnThisMachine(info))) {
-			info.annotations.push({
-				type: "skipped assertion",
-				description:
-					"The server was not told about a listed address, or is on another host.",
-			});
-			return;
-		}
+		// playwright.config.ts gives E2E_LISTED_MODEL_PORT, and starts the
+		// server with that origin on TEA_MODELS_LOCAL_ADDRESSES, only when the
+		// suite starts the server itself. A server reused from outside CI, or
+		// one on another host, was never told about the origin.
+		info.skip(
+			!(process.env.E2E_LISTED_MODEL_PORT && serverIsOnThisMachine(info)),
+			"The suite did not start the server with a listed address, or the server is on another host."
+		);
 		const listedPort = Number(process.env.E2E_LISTED_MODEL_PORT);
 		const peers: { local: string | undefined }[] = [];
 		const listed = createServer((socket) => {
@@ -185,9 +182,8 @@ test.describe("model address guard on the built server", () => {
 			await new Promise<void>((resolve) => listed.close(() => resolve()));
 		}
 		// The name `localhost` is not refused, because the operator listed it,
-		// and the connection arrives on the loopback address the lookup
-		// returned for it: the listener sees the server itself, at an address
-		// the guard's lookup approved.
+		// and a connection from this server reaches the listener on a loopback
+		// address.
 		expect(peers.length).toBeGreaterThan(0);
 		for (const peer of peers) {
 			expect(["127.0.0.1", "::1", "::ffff:127.0.0.1"]).toContain(peer.local);

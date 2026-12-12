@@ -19,10 +19,13 @@ if (serverRuntime !== "node" && serverRuntime !== "bun") {
 
 // The one origin a server started by this suite may reach over plain http on
 // this machine (TEA_MODELS_LOCAL_ADDRESSES); e2e/model-address-guard.spec.ts
-// listens on this port. Workers inherit the variable set here. Against an
-// external server, set E2E_LISTED_MODEL_PORT to the port of the origin that
-// server was started with, or leave it unset to skip that one test.
-if (!externalBaseURL) {
+// listens on this port. It is set only when the suite starts the server itself
+// (CI set, no E2E_BASE_URL), because outside CI Playwright may reuse a dev
+// server that was never given the setting. Workers inherit the variable set
+// here. Against an external server, set E2E_LISTED_MODEL_PORT to the port of
+// the origin that server was started with, or leave it unset to skip that one
+// test.
+if (!externalBaseURL && process.env.CI) {
 	process.env.E2E_LISTED_MODEL_PORT ||= "47811";
 }
 
@@ -73,9 +76,13 @@ export default defineConfig({
 						? `${serverRuntime} .next/standalone/server.js`
 						: "bun run dev",
 					url: baseURL,
-					env: {
-						TEA_MODELS_LOCAL_ADDRESSES: `http://localhost:${process.env.E2E_LISTED_MODEL_PORT}`,
-					},
+					...(process.env.E2E_LISTED_MODEL_PORT
+						? {
+								env: {
+									TEA_MODELS_LOCAL_ADDRESSES: `http://localhost:${process.env.E2E_LISTED_MODEL_PORT}`,
+								},
+							}
+						: {}),
 					reuseExistingServer: !process.env.CI,
 					timeout: 120_000,
 				},

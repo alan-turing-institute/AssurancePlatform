@@ -84,7 +84,9 @@ RUN --mount=type=cache,target=/app/.next/cache \
 
 # 3a. The Prisma command line for the Bun image's start-up migrations, at the
 # version and from the lockfile-resolved install the app itself uses. Used only
-# by the "bun" variant.
+# by the "bun" variant. Prisma's and dotenv's own versions come from the app's
+# install; the packages they depend on are resolved afresh when this layer is
+# built, so they are not fixed by the lockfile.
 FROM deps AS prisma-runtime
 RUN mkdir -p /opt/prisma && cd /opt/prisma \
   && bun -e 'const v = (n) => require(`/app/node_modules/${n}/package.json`).version; \

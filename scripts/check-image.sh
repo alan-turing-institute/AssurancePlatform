@@ -8,6 +8,7 @@
 #   - the image's start script applies the migrations,
 #   - /api/health answers 200,
 #   - the log holds the address guard's self-check pass line,
+#   - the server is process 1 and runs as uid 1001,
 #   - for the bun image, the Prisma version inside the image equals the one
 #     in bun.lock (the node image installs its own, older Prisma on purpose),
 #   - for the bun image, there is no `node` in the image.
@@ -23,7 +24,8 @@ suffix="$$-$(date +%s)"
 net="tea-image-check-$suffix"
 db="tea-image-check-db-$suffix"
 app="tea-image-check-app-$suffix"
-host_port="${CHECK_IMAGE_PORT:-3000}"
+# Docker picks a free host port unless CHECK_IMAGE_PORT names one.
+publish="127.0.0.1:${CHECK_IMAGE_PORT:-}:3000"
 
 cleanup() {
 	docker rm -f "$app" "$db" >/dev/null 2>&1 || true
@@ -45,11 +47,15 @@ for _ in $(seq 1 90); do
 done
 docker exec "$db" pg_isready -U tea_user -d tea_check -q || fail "postgres did not become ready"
 
-docker run -d --name "$app" --network "$net" -p "127.0.0.1:${host_port}:3000" \
+docker run -d --name "$app" --network "$net" -p "$publish" \
 	-e DATABASE_URL="postgresql://tea_user:tea_password@${db}:5432/tea_check" \
-	-e NEXTAUTH_SECRET=throwaway-image-check-secret -e NEXTAUTH_URL="http://localhost:${host_port}" \
+	-e NEXTAUTH_SECRET=throwaway-image-check-secret -e NEXTAUTH_URL="http://localhost:3000" \
 	-e USE_LOCAL_STORAGE=true \
 	"$image" >/dev/null
+
+mapping=$(docker port "$app" 3000/tcp | head -1)
+host_port=${mapping##*:}
+[[ "$host_port" =~ ^[0-9]+$ ]] || fail "could not read the published port from docker"
 
 status=000
 for _ in $(seq 1 90); do
@@ -74,6 +80,14 @@ done
 grep 'model-address-guard' <<<"$logs" | grep -q "The address guard refused its test connection, as it must." \
 	|| fail "the guard's self-check pass line is not in the log"
 echo "guard self-check: passed"
+
+# The start script execs the server, so it is process 1 in the container.
+server_uid=$(docker exec "$app" sh -c 'grep "^Uid:" /proc/1/status' | tr -s ' \t' ' ' | cut -d' ' -f2)
+# (Next.js renames the process's command line, so the program is read from its path.)
+server_program=$(docker exec "$app" readlink /proc/1/exe)
+[[ "$(basename "$server_program")" == "$runtime" ]] || fail "process 1 is $server_program, not $runtime"
+[[ "$server_uid" == "1001" ]] || fail "the server runs as uid ${server_uid:-unknown}, not 1001"
+echo "server: $runtime as uid 1001"
 
 if [[ "$runtime" == "bun" ]]; then
 	lock_version=$(grep -oE '"prisma@[0-9]+\.[0-9]+\.[0-9]+"' "$REPO_ROOT/bun.lock" | head -1 | tr -d '"' | cut -d@ -f2)
