@@ -102,8 +102,7 @@ const REFUSED_FORMS: Record<string, string> = {
 
 /**
  * Imports of Bun's modules whose import clause is a namespace, or a default
- * name together with named ones. The rule's patterns do not match these
- * clauses, so these cases fail until the rule covers them.
+ * name together with named ones.
  */
 const NAMESPACE_AND_COMBINED_IMPORTS: Record<string, string> = {
 	"lib/forms/namespace-import.ts":
@@ -127,15 +126,33 @@ const ALLOWED_FORMS: Record<string, string> = {
 		'export const name = "Bun.file and bun:sqlite";\n',
 };
 
-// Not covered by the rule, and not asserted here: `globalThis.Bun.file()`,
-// `import("bun:sqlite")`, `require("bun:sqlite")`, `typeof Bun`,
-// `const { file } = Bun`, `Bun["file"]`, `export { serve } from "bun"` and
-// `export * from "bun:sqlite"`.
+/** Indirect ways of reaching the Bun global or Bun's modules. */
+const INDIRECT_FORMS: Record<string, string> = {
+	"lib/indirect/global-this-member.ts":
+		'export const f = globalThis.Bun.file("x");\n',
+	"lib/indirect/dynamic-import.ts": 'export const m = import("bun:sqlite");\n',
+	"lib/indirect/require.ts": 'export const m = require("bun:sqlite");\n',
+	"lib/indirect/typeof.ts":
+		'export const onBun = typeof Bun !== "undefined";\n',
+	"lib/indirect/destructure.ts":
+		"const { file } = Bun;\nexport const f = file;\n",
+	"lib/indirect/computed-member.ts": 'export const f = Bun["file"];\n',
+	"lib/indirect/optional-member.ts": "export const f = Bun?.file;\n",
+	"lib/indirect/named-re-export.ts": 'export { serve } from "bun";\n',
+	"lib/indirect/star-re-export.ts": 'export * from "bun:sqlite";\n',
+	"lib/indirect/bare-import.ts": 'import "bun";\nexport const x = 1;\n',
+};
+
+// Not refused by the rule, and not asserted here: `globalThis["Bun"]`,
+// `globalThis?.Bun`, passing `Bun` as an argument (`use(Bun)`) and a plain
+// assignment to an existing variable (`b = Bun`). The type check rejects all
+// four, because no Bun type definitions are loaded for application code.
 
 function allProbes(): Record<string, string> {
 	const probes: Record<string, string> = {
 		...REFUSED_FORMS,
 		...NAMESPACE_AND_COMBINED_IMPORTS,
+		...INDIRECT_FORMS,
 		...ALLOWED_FORMS,
 	};
 	for (const location of [...APP_LOCATIONS, ...OUT_OF_SCOPE_LOCATIONS]) {
@@ -206,6 +223,12 @@ describe("the Bun-only API lint rule", () => {
 	it.each(
 		Object.keys(NAMESPACE_AND_COMBINED_IMPORTS)
 	)("refuses the namespace or combined import in %s", (location) => {
+		expect(reported.has(path.normalize(location))).toBe(true);
+	});
+
+	it.each(
+		Object.keys(INDIRECT_FORMS)
+	)("refuses the indirect form in %s", (location) => {
 		expect(reported.has(path.normalize(location))).toBe(true);
 	});
 

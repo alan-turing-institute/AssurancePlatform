@@ -61,6 +61,26 @@ const splitAnswer = ((
 
 const onlyApproved = (address: string) => address !== APPROVED;
 
+/** True when a server can listen on `host` on this machine. */
+async function canListenOn(host: string): Promise<boolean> {
+	const probe = createServer();
+	try {
+		await new Promise<void>((resolve, reject) => {
+			probe.once("error", reject);
+			probe.listen(0, host, resolve);
+		});
+		await new Promise<void>((resolve) => probe.close(() => resolve()));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+// Only Linux routes all of 127.0.0.0/8 to loopback by default; elsewhere (macOS,
+// for one) 127.0.0.2 cannot be bound without configuring an alias, so these
+// tests are skipped where the bind fails. CI runs on Linux, where they run.
+const cannotBindApproved = !(await canListenOn(APPROVED));
+
 let other: Listener;
 let approved: Listener;
 
@@ -88,54 +108,66 @@ async function fetchThroughAgent(lookup: LookupFunction): Promise<number> {
 	}
 }
 
-describe("the connection goes to the address the guard approved", () => {
-	it("connects to the approved address, not the one the system resolver gives", async () => {
-		expect(await fetchThroughAgent(lookupReturning(APPROVED))).toBe(200);
-		expect(approved.hits).toBe(1);
-		expect(other.connections).toBe(0);
-	});
+describe.skipIf(cannotBindApproved)(
+	"the connection goes to the address the guard approved",
+	() => {
+		it("connects to the approved address, not the one the system resolver gives", async () => {
+			expect(await fetchThroughAgent(lookupReturning(APPROVED))).toBe(200);
+			expect(approved.hits).toBe(1);
+			expect(other.connections).toBe(0);
+		});
 
-	it("connects to the address of the checked answer when a second kind of lookup would answer differently", async () => {
-		expect(await fetchThroughAgent(splitAnswer)).toBe(200);
-		expect(approved.hits).toBe(1);
-		expect(other.connections).toBe(0);
-	});
+		it("connects to the address of the checked answer when a second kind of lookup would answer differently", async () => {
+			expect(await fetchThroughAgent(splitAnswer)).toBe(200);
+			expect(approved.hits).toBe(1);
+			expect(other.connections).toBe(0);
+		});
 
-	it("reaches a listed origin through the approved address in guardedFetch", async () => {
-		vi.stubEnv("TEA_MODELS_LOCAL_ADDRESSES", `http://localhost:${other.port}`);
-		const response = await guardedFetch(
-			`http://localhost:${other.port}/api/tags`,
-			undefined,
-			{ lookup: lookupReturning(APPROVED), timeoutMs: 5000 }
-		);
-		await response.arrayBuffer();
-		expect(response.status).toBe(200);
-		expect(approved.hits).toBe(1);
-		expect(other.connections).toBe(0);
-	});
-});
+		it("reaches a listed origin through the approved address in guardedFetch", async () => {
+			vi.stubEnv(
+				"TEA_MODELS_LOCAL_ADDRESSES",
+				`http://localhost:${other.port}`
+			);
+			const response = await guardedFetch(
+				`http://localhost:${other.port}/api/tags`,
+				undefined,
+				{ lookup: lookupReturning(APPROVED), timeoutMs: 5000 }
+			);
+			await response.arrayBuffer();
+			expect(response.status).toBe(200);
+			expect(approved.hits).toBe(1);
+			expect(other.connections).toBe(0);
+		});
+	}
+);
 
-describe("a listed origin does not open the guard for any other origin", () => {
-	it.each([
-		["another name", (port: number) => `https://model.example:${port}/`],
-		[
-			"the listed name over https",
-			(port: number) => `https://localhost:${port}/`,
-		],
-		[
-			"the listed name on another port",
-			(port: number) => `https://localhost:${port + 1}/`,
-		],
-	])("refuses %s whose lookup gives a private address", async (_label, url) => {
-		vi.stubEnv("TEA_MODELS_LOCAL_ADDRESSES", `http://localhost:${other.port}`);
-		const outcome = await guardedFetch(url(other.port), undefined, {
-			lookup: lookupReturning(APPROVED),
-			timeoutMs: 5000,
-		}).then(
-			() => "let through",
-			(error: { code?: string }) => error.code
-		);
-		expect(outcome).toBe("blocked-address");
-		expect(approved.connections + other.connections).toBe(0);
-	});
-});
+describe.skipIf(cannotBindApproved)(
+	"a listed origin does not open the guard for any other origin",
+	() => {
+		it.each([
+			["another name", (port: number) => `https://model.example:${port}/`],
+			[
+				"the listed name over https",
+				(port: number) => `https://localhost:${port}/`,
+			],
+			[
+				"the listed name on another port",
+				(port: number) => `https://localhost:${port + 1}/`,
+			],
+		])("refuses %s whose lookup gives a private address", async (_label, url) => {
+			vi.stubEnv(
+				"TEA_MODELS_LOCAL_ADDRESSES",
+				`http://localhost:${other.port}`
+			);
+			const outcome = await guardedFetch(url(other.port), undefined, {
+				lookup: lookupReturning(APPROVED),
+				timeoutMs: 5000,
+			}).then(
+				() => "let through",
+				(error: { code?: string }) => error.code
+			);
+			expect(outcome).toBe("blocked-address");
+			expect(approved.connections + other.connections).toBe(0);
+		});
+	}
+);
