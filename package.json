@@ -66,7 +66,7 @@
     "@scalar/api-reference-react": "^0.9.67",
     "@streamdown/cjk": "^1.0.6",
     "@streamdown/code": "^2.0.0",
-    "@streamdown/math": "^1.0.3",
+    "@streamdown/math": "^1.1.0",
     "@streamdown/mermaid": "^1.0.5",
     "@tailwindcss/typography": "^0.5.20",
     "@tiptap/extension-color": "^3.31.3",
@@ -98,7 +98,7 @@
     "googleapis": "^173.0.0",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.2",
-    "katex": "0.16.47",
+    "katex": "0.19.1",
     "lucide-react": "^0.577.0",
     "motion": "13.4.4",
     "next": "^16.5.1",
@@ -208,7 +208,10 @@
     },
     "browserslist": ">=4.28.7 <5",
     "fast-xml-parser": ">=5.10.1 <6",
-    "mysql2": ">=3.23.1 <4"
+    "mysql2": ">=3.23.1 <4",
+    "mermaid": {
+      "katex": "0.19.1"
+    }
   },
   "patchedDependencies": {
     "nextstepjs@2.3.0": "patches/nextstepjs@2.3.0.patch"
