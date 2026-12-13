@@ -87,7 +87,7 @@
     "cmdk": "^1.1.1",
     "codemirror-json-schema": "0.8.1",
     "date-fns": "^4.4.0",
-    "docx": "^9.7.1",
+    "docx": "^9.16.2",
     "dotenv": "^17.4.2",
     "elkjs": "^0.12.2",
     "file-saver": "^2.0.5",
