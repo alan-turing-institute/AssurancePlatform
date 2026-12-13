@@ -113,7 +113,7 @@
     "react-dropzone": "^15.0.0",
     "react-hook-form": "^7.93.0",
     "reactflow": "^11.11.4",
-    "rehype-harden": "1.1.8",
+    "rehype-harden": "1.1.10",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.6",
     "shiki": "4.4.3",
