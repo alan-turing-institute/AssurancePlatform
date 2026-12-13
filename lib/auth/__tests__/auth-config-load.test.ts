@@ -21,16 +21,29 @@ describe("link cookie name", () => {
 });
 
 describe("loading the environment file", () => {
-	it("does not call console.log", async () => {
+	it("prints nothing to console.log or console.error", async () => {
 		const printed = vi
 			.spyOn(console, "log")
 			.mockImplementation(() => undefined);
-		// A set value in either of these would change how the loader reports.
-		vi.stubEnv("DOTENV_CONFIG_QUIET", "");
-		vi.stubEnv("DOTENV_CONFIG_DEBUG", "");
+		const printedErrors = vi
+			.spyOn(console, "error")
+			.mockImplementation(() => undefined);
+		// A set value in any of these would change how the loader reports or what it loads.
+		for (const name of [
+			"DOTENV_CONFIG_QUIET",
+			"DOTENV_CONFIG_DEBUG",
+			"DOTENV_CONFIG_OVERRIDE",
+			"DOTENV_CONFIG_PATH",
+			"DOTENV_DEBUG",
+			"DOTENV_OVERRIDE",
+			"DOTENV_PATH",
+		]) {
+			vi.stubEnv(name, "");
+		}
 
 		await loadAuthConfigWith({});
 
 		expect(printed).not.toHaveBeenCalled();
+		expect(printedErrors).not.toHaveBeenCalled();
 	});
 });
