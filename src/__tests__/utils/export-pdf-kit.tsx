@@ -1,4 +1,16 @@
 import type { ReactNode } from "react";
+import { vi } from "vitest";
+
+/**
+ * PDFKit checks image bytes and compressed streams with instanceof Uint8Array.
+ * Node's Buffer extends Node's Uint8Array, which differs from jsdom's constructor.
+ */
+export function setUpPdfBuffers() {
+	vi.stubGlobal("Uint8Array", Object.getPrototypeOf(Buffer));
+	return () => {
+		vi.unstubAllGlobals();
+	};
+}
 
 /**
  * A stand-in for `@react-pdf/renderer` that draws each part as a plain element
