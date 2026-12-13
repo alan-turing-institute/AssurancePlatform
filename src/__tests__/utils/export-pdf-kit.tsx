@@ -4,11 +4,19 @@ import { vi } from "vitest";
 /**
  * PDFKit checks image bytes and compressed streams with instanceof Uint8Array.
  * Node's Buffer extends Node's Uint8Array, which differs from jsdom's constructor.
+ * Without this helper, PDFKit's Node build under jsdom writes a broken file
+ * while `export()` still reports success. A test of the real renderer must
+ * therefore call it, and must check the PDF's content, not only `success` or
+ * the blob's size.
+ *
+ * The returned function puts back only the `Uint8Array` this helper replaced;
+ * other globals stubbed in the same file are left in place.
  */
 export function setUpPdfBuffers() {
+	const original = globalThis.Uint8Array;
 	vi.stubGlobal("Uint8Array", Object.getPrototypeOf(Buffer));
 	return () => {
-		vi.unstubAllGlobals();
+		vi.stubGlobal("Uint8Array", original);
 	};
 }
 
