@@ -1,6 +1,7 @@
 "use client";
 
-import { Cloud, Github, Upload } from "lucide-react";
+import { GitHubLogoIcon } from "@radix-ui/react-icons";
+import { Cloud, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -89,7 +90,7 @@ export const ImportModal = () => {
 							File
 						</TabsTrigger>
 						<TabsTrigger className="flex items-center gap-2" value="github">
-							<Github className="h-4 w-4" />
+							<GitHubLogoIcon aria-hidden="true" className="h-4 w-4" />
 							GitHub
 						</TabsTrigger>
 						<TabsTrigger className="flex items-center gap-2" value="gdrive">

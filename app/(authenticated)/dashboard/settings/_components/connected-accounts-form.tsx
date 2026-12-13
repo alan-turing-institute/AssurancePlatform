@@ -1,6 +1,6 @@
 "use client";
 
-import { Github } from "lucide-react";
+import { GitHubLogoIcon } from "@radix-ui/react-icons";
 import { useState } from "react";
 import { unlinkProvider } from "@/actions/connected-accounts";
 import { AlertModal } from "@/components/modals/alert-modal";
@@ -255,7 +255,7 @@ export function ConnectedAccountsForm({ data }: ConnectedAccountsFormProps) {
 						details={
 							data.github.username ? `@${data.github.username}` : undefined
 						}
-						icon={<Github className="h-5 w-5" />}
+						icon={<GitHubLogoIcon aria-hidden="true" className="h-5 w-5" />}
 						loading={loading === "github"}
 						name="GitHub"
 						note={
