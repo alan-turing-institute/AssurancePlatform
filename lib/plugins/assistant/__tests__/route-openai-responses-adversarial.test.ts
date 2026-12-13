@@ -2,6 +2,7 @@ import { readUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/cases/[id]/assistant/route";
 import { guardState } from "@/lib/models/guard-state";
+import { PROVIDER_ERROR_TEXT } from "@/lib/plugins/assistant/provider-message";
 import {
 	eventStream,
 	type ReplyParts,
@@ -453,31 +454,69 @@ describe("OpenAI's address and key", () => {
 	});
 
 	it("cuts off a reply larger than the chat cap, as it does on the other types", async () => {
-		wire.replies.push(() =>
-			eventStream([
+		// Real servers send a long reply as many small events, each in a chunk
+		// of its own; the cap is crossed after the SDK has read the first ones.
+		const encoder = new TextEncoder();
+		const sse = (event: Record<string, unknown>, sequence: number) =>
+			encoder.encode(
+				`event: ${event.type}\ndata: ${JSON.stringify({ sequence_number: sequence, ...event })}\n\n`
+			);
+		const head = [
+			sse(
 				{
 					type: "response.created",
 					response: { id: "resp_1", created_at: 1, model: "m" },
 				},
+				0
+			),
+			sse(
 				{
 					type: "response.output_item.added",
 					output_index: 0,
 					item: { type: "message", id: "msg_1" },
 				},
-				{
-					type: "response.output_text.delta",
-					item_id: "msg_1",
-					delta: "x".repeat(5 * 1024 * 1024),
-				},
-			])
-		);
+				1
+			),
+		];
+		const SMALL_EVENTS = 400;
+		wire.replies.push(() => {
+			let sent = 0;
+			return new Response(
+				new ReadableStream<Uint8Array>({
+					pull(controller) {
+						if (sent >= head.length + SMALL_EVENTS) {
+							controller.close();
+							return;
+						}
+						controller.enqueue(
+							head[sent] ??
+								sse(
+									{
+										type: "response.output_text.delta",
+										item_id: "msg_1",
+										delta: "x".repeat(16 * 1024),
+									},
+									sent
+								)
+						);
+						sent += 1;
+					},
+				}),
+				{ status: 200, headers: { "content-type": "text/event-stream" } }
+			);
+		});
 
 		const chunks = await chunksOf(
 			await ask([userMessage("u1", "Techniques?")])
 		);
 
-		expect(chunks.map((c) => c.type)).toContain("error");
 		expect(chunks.map((c) => c.type)).not.toContain("text-end");
+		expect(chunks.filter((c) => c.type === "error")).toEqual([
+			{ type: "error", errorText: PROVIDER_ERROR_TEXT },
+		]);
+		const stream = JSON.stringify(chunks);
+		expect(stream).not.toContain(KEY);
+		expect(stream).not.toContain("api.openai.com");
 	});
 });
 

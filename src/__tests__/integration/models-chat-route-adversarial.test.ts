@@ -545,10 +545,12 @@ describe("nothing the chat route answers or logs carries a key or an address", (
 			"a stream that breaks halfway",
 			(response: ServerResponse) => {
 				response.writeHead(200, { "content-type": "text/event-stream" });
+				// Destroyed only once the partial write has flushed, so the client
+				// has read it before the connection breaks.
 				response.write(
-					'data: {"id": "1", "choices": [{"index": 0, "delta": {"content": "Hel'
+					'data: {"id": "1", "choices": [{"index": 0, "delta": {"content": "Hel',
+					() => response.socket?.destroy()
 				);
-				response.socket?.destroy();
 			},
 		],
 	])("after %s", async (_label, answer) => {
