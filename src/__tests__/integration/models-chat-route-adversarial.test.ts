@@ -558,6 +558,10 @@ describe("nothing the chat route answers or logs carries a key or an address", (
 		await withChatJob(user.id);
 		chatAnswer = (_hit, response) => answer(response);
 		const outcome = await chat(testCase.id, { messages: [asking()] });
+		if (_label === "a stream that breaks halfway") {
+			expect(outcome.text).toContain("The model provider returned an error.");
+			expect(logs.text()).toContain("Assistant stream failed");
+		}
 		for (const secret of [KEY, String(server.port), "127.0.0.1"]) {
 			expect(outcome.text).not.toContain(secret);
 			expect(logs.text()).not.toContain(secret);

@@ -230,7 +230,12 @@ export async function POST(
 		return createUIMessageStreamResponse({
 			stream: inBandErrors(
 				result.toUIMessageStream({ onError: failureText }),
-				failureText
+				// A reply that breaks after it began never reaches `onError` above,
+				// so this is where such a failure is logged.
+				(error) => {
+					log.error("Assistant stream failed", describeStreamError(error));
+					return failureText(error);
+				}
 			).pipeThrough(replyNotices(MAX_STEPS)),
 		});
 	} catch (error) {

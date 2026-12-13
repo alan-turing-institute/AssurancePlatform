@@ -514,6 +514,10 @@ describe("OpenAI's address and key", () => {
 		expect(chunks.filter((c) => c.type === "error")).toEqual([
 			{ type: "error", errorText: PROVIDER_ERROR_TEXT },
 		]);
+		expect(chunks.at(-2)).toEqual({
+			type: "data-error-reason",
+			data: PROVIDER_ERROR_TEXT,
+		});
 		const stream = JSON.stringify(chunks);
 		expect(stream).not.toContain(KEY);
 		expect(stream).not.toContain("api.openai.com");

@@ -15,20 +15,42 @@ export function inBandErrors(
 	toText: (error: unknown) => string
 ): ReadableStream<UIMessageChunk> {
 	const reader = stream.getReader();
+	let cancelled = false;
+	let finished = false;
 	return new ReadableStream<UIMessageChunk>({
 		async pull(controller) {
+			let result: ReadableStreamReadResult<UIMessageChunk>;
 			try {
-				const { done, value } = await reader.read();
-				if (done) {
-					controller.close();
-				} else {
-					controller.enqueue(value);
-				}
+				result = await reader.read();
 			} catch (error) {
+				// A stop leaves nobody to read the chunk, and a source that fails
+				// after its `finish` chunk has nothing left to report.
+				if (cancelled) {
+					return;
+				}
+				if (finished) {
+					controller.close();
+					return;
+				}
 				controller.enqueue({ type: "error", errorText: toText(error) });
 				controller.close();
+				return;
 			}
+			if (cancelled) {
+				return;
+			}
+			if (result.done) {
+				controller.close();
+				return;
+			}
+			if (result.value.type === "finish") {
+				finished = true;
+			}
+			controller.enqueue(result.value);
 		},
-		cancel: (reason) => reader.cancel(reason),
+		cancel(reason) {
+			cancelled = true;
+			return reader.cancel(reason);
+		},
 	});
 }
