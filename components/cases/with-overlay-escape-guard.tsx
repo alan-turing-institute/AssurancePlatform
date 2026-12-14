@@ -8,11 +8,16 @@ import type { NodeProps } from "reactflow";
  * dialog, menus, confirmations, popovers) from reaching React Flow's node key
  * handler through the React tree, which would select the node. The overlay
  * still closes: Radix listens for Escape on the document in the capture phase.
+ * Stopping the event here also stops it at the document, where Next attaches
+ * React's listeners, so window listeners such as the tour's Escape-to-skip do
+ * not receive an Escape from a node's overlay. That is intended: one Escape
+ * closes one layer.
  */
 function stopOverlayEscape(event: KeyboardEvent<HTMLDivElement>) {
 	if (
 		event.key === "Escape" &&
-		!event.currentTarget.contains(event.target as Node)
+		event.target instanceof Node &&
+		!event.currentTarget.contains(event.target)
 	) {
 		event.stopPropagation();
 	}

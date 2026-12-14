@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectNoTooltips } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { goalNode, openCase } from "./helpers/case-keyboard";
 
@@ -22,6 +23,7 @@ async function expectNothingSelected(page: Page) {
 async function escapeClosesWithoutSelecting(page: Page, overlay: Locator) {
 	await expect(overlay).toBeVisible();
 	await expectNothingSelected(page);
+	await expectNoTooltips(page);
 	await page.keyboard.press("Escape");
 	await expect(overlay).toBeHidden();
 	await expectNothingSelected(page);
@@ -48,7 +50,12 @@ test.describe("Escape in an overlay opened from a canvas node", () => {
 		await propertyNode(page)
 			.getByRole("button", { name: "More options", exact: true })
 			.click();
-		await escapeClosesWithoutSelecting(page, page.getByRole("menu"));
+		await escapeClosesWithoutSelecting(
+			page,
+			page
+				.getByRole("menu")
+				.filter({ has: page.getByRole("menuitem", { name: "Delete" }) })
+		);
 	});
 
 	test("the add-child popover closes and the node stays unselected", async ({
@@ -58,6 +65,9 @@ test.describe("Escape in an overlay opened from a canvas node", () => {
 		await goalNode(page)
 			.getByRole("button", { name: "Add child element", exact: true })
 			.click();
-		await escapeClosesWithoutSelecting(page, page.getByRole("dialog"));
+		await escapeClosesWithoutSelecting(
+			page,
+			page.getByRole("dialog").filter({ hasText: "Add Element" })
+		);
 	});
 });
