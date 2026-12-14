@@ -6,6 +6,7 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import {
@@ -63,5 +64,12 @@ export function useCaseViewport(nodes: Node[], direction: LayoutDirection) {
 		setPending(false);
 	}, [pending, viewportInitialized, view, fitView, setViewport]);
 
-	return { minZoom: view?.minZoom ?? 0.5, requestFit };
+	// While cards are being measured there is no view; keep the last limit so
+	// a view zoomed out below half size is not snapped back for a frame.
+	const lastMinZoom = useRef(0.5);
+	if (view) {
+		lastMinZoom.current = view.minZoom;
+	}
+
+	return { minZoom: lastMinZoom.current, requestFit };
 }

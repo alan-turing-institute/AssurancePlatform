@@ -57,6 +57,17 @@ describe("useCaseViewport", () => {
 		});
 	});
 
+	it("keeps the last minimum zoom while new cards are being measured", () => {
+		const { result, rerender } = renderHook(
+			(nodes: Node[]) => useCaseViewport(nodes, "LR"),
+			{ initialProps: [goal, claim] }
+		);
+		expect(result.current.minZoom).toBeCloseTo(0.25);
+		measured = false;
+		rerender([goal, claim, { ...claim, id: "q" }]);
+		expect(result.current.minZoom).toBeCloseTo(0.25);
+	});
+
 	it("updates the minimum on resize and collapse without refitting until asked", () => {
 		const { result, rerender } = renderHook(
 			(nodes: Node[]) => useCaseViewport(nodes, "LR"),

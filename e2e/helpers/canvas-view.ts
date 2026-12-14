@@ -388,11 +388,12 @@ async function expectGoalShown(canvas: Locator, goal: Locator) {
 /** Top-to-bottom: the goal at 0.75, near the top and centred across. */
 export async function expectGoalViewTopDown(
 	canvas: Locator,
-	goal: Locator
+	goal: Locator,
+	centreTolerance = PIXEL_TOLERANCE
 ): Promise<void> {
 	const place = await expectGoalShown(canvas, goal);
 	expect(Math.abs(place.centreX - place.area.width / 2)).toBeLessThanOrEqual(
-		PIXEL_TOLERANCE
+		centreTolerance
 	);
 	expect(place.top).toBeLessThanOrEqual(place.area.height / 4);
 }

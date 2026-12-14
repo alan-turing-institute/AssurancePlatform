@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import prisma from "@/lib/prisma";
 import type { CaseExportV2, ElementV2 } from "@/lib/schemas/case-export";
 import { expect, test } from "./helpers/auth";
+import { settle } from "./helpers/canvas-view";
 import { openCase } from "./helpers/case-keyboard";
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -93,7 +94,9 @@ test("a large case opens on the goal and Fit view shows the entire tree", async 
 		await page.goto(`/case/${id}`);
 		await expect.poll(() => zoom(page)).toBe(0.75);
 		await expectCardsInside(page, 1, ".react-flow__node-goal");
-		await page.getByRole("button", { name: "fit view", exact: true }).click();
+		const canvas = page.locator("#ReactFlow");
+		await settle(canvas);
+		await canvas.getByRole("button", { name: "fit view", exact: true }).click();
 		await expect.poll(() => zoom(page)).toBeLessThan(0.5);
 		await expectCardsInside(page, data.elements.length);
 	} finally {
