@@ -68,6 +68,72 @@ function must<T>(value: T | undefined, label: string): T {
 	return value;
 }
 
+test.describe("JSON editor — Escape with completions", () => {
+	async function openJsonEditor(page: Page) {
+		const dashboard = new DashboardPage(page);
+		await dashboard.goto();
+		await dashboard.caseCard("Simple Case").click();
+		await page.waitForURL(CASE_URL_PATTERN);
+
+		const caseEditor = new CaseEditorPage(page);
+		await caseEditor.jsonViewButton.click();
+		const dialog = page.getByRole("dialog", { name: JSON_EDITOR_TITLE });
+		await expect(dialog.locator(".cm-content")).toContainText('"version"');
+		return dialog;
+	}
+
+	async function dismissCompletions(page: Page, dialog: Locator) {
+		const content = dialog.locator(".cm-content");
+		await replaceEditorContent(page, content, '{"version":"1"}');
+		// Move inside the string after 1 so the schema offers 1.0 and 1.1.
+		await page.keyboard.press("ArrowLeft");
+		await page.keyboard.press("ArrowLeft");
+		await page.keyboard.press("Control+Space");
+
+		const list = dialog.getByRole("listbox", { name: "Completions" });
+		await expect(list).toBeVisible();
+		const before = await editorText(content);
+		await page.keyboard.press("Escape");
+
+		await expect(list).toBeHidden();
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toHaveAttribute("data-state", "open");
+		expect(await editorText(content)).toBe(before);
+	}
+
+	test("Escape closes only the completion list, then closes the editor", async ({
+		page,
+	}) => {
+		const dialog = await openJsonEditor(page);
+		await dismissCompletions(page, dialog);
+
+		await page.keyboard.press("Escape");
+		await expect(dialog).not.toBeVisible();
+	});
+
+	test("Escape closes only the completion list, then leaves full screen", async ({
+		page,
+	}) => {
+		const dialog = await openJsonEditor(page);
+		const enterFullScreen = dialog.getByRole("button", {
+			name: "Enter full screen",
+		});
+		await enterFullScreen.click();
+		const exitFullScreen = dialog.getByRole("button", {
+			name: "Exit full screen",
+		});
+		await expect(exitFullScreen).toHaveAttribute("aria-pressed", "true");
+
+		await dismissCompletions(page, dialog);
+		await expect(exitFullScreen).toHaveAttribute("aria-pressed", "true");
+
+		await page.keyboard.press("Escape");
+		await expect(dialog).toBeVisible();
+		await expect(enterFullScreen).toHaveAttribute("aria-pressed", "false");
+		await expect(enterFullScreen).toBeFocused();
+	});
+});
+
 test.describe("JSON editor — full screen and horizontal scroll", () => {
 	test("full screen toggles via the toolbar button, and Esc leaves full screen without closing the editor", async ({
 		page,
