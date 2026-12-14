@@ -17,7 +17,7 @@ import { AnimatePresence, domAnimation, LazyMotion, m } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Handle, Position, useReactFlow } from "reactflow";
+import { Handle, Position } from "reactflow";
 import { Badge } from "@/components/ui/badge";
 import {
 	Tooltip,
@@ -25,6 +25,7 @@ import {
 	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useLayoutView } from "@/hooks/use-case-viewport";
 import { type DefinedTerm, plainReferenceText } from "@/lib/case/defined-terms";
 import {
 	appearanceAttribute,
@@ -211,7 +212,7 @@ export default function BaseNode({
 		isPlaceholder ? placeholderHint : undefined
 	);
 	const [isExpanded, setIsExpanded] = useState(initialExpanded);
-	const { fitView, getNodes, getEdges } = useReactFlow();
+	const { requestFit, getNodes, getEdges } = useLayoutView();
 	const mountedRef = useRef(true);
 	useEffect(() => {
 		mountedRef.current = true;
@@ -261,7 +262,7 @@ export default function BaseNode({
 	// are coalesced into one layout that runs after the DOM has settled.
 	const handleAnimationComplete = () => {
 		scheduleLayout({
-			fitView,
+			fitView: requestFit,
 			getEdges,
 			getNodes,
 			isActive: () => mountedRef.current,
