@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectNoTooltips } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { CASE_URL_PATTERN } from "./helpers/constants";
 import { CaseEditorPage } from "./pages/case-editor-page";
@@ -103,6 +104,7 @@ test.describe("JSON editor — full screen and horizontal scroll", () => {
 
 		// Esc leaves full screen but keeps the editor open, and returns focus
 		// to the toggle button.
+		await expectNoTooltips(page);
 		await page.keyboard.press("Escape");
 
 		await expect(dialog).toBeVisible();
