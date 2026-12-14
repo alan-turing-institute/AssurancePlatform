@@ -36,8 +36,7 @@ const ESCAPED_CHARACTERS: Record<string, string> = {
 const FLATE_STREAM =
 	/\/FlateDecode[\s\S]*?>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g;
 // A text-showing operator in a content stream: "[<..> 12 <..>] TJ" or "<..> Tj".
-const SHOWN_TEXT =
-	/\[((?:<[0-9A-Fa-f]*>|[^\]])*)\]\s*TJ|<([0-9A-Fa-f]*)>\s*Tj/g;
+const SHOWN_TEXT = /\[([^\]]*)\]\s*TJ|<([0-9A-Fa-f]*)>\s*Tj/g;
 const HEX_PIECE = /<([0-9A-Fa-f]*)>/g;
 
 const CORE_TITLE = /<dc:title(?:\s[^>]*)?>([^<]*)<\/dc:title>/;
