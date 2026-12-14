@@ -135,10 +135,20 @@ Keep secrets out of log entries.
 
 ## Client, plugins and documentation
 
-- Extend the shadcn primitives in `components/ui/`; add new ones with `bunx shadcn@latest add <component>`.
+- `components/ui/` holds the existing Radix components.
+  Install new shadcn components in `components/ui-next/` with `bun run shadcn add <component>` from the repository root.
+  Keep the Base UI components in the Nova style exactly as the installer writes them.
+  Any hand edit under `components/ui-next/` or `components/ui/` is a breach.
+  Put TEA's own wrappers in `components/tea-ui/`.
+  Only these three folders may import Radix or Base UI behaviour packages.
+- Modern Web Guidance guides TEA's own code; where TEA uses a shadcn component, the component as shadcn designed it wins.
+  On a shadcn component, use classes only for placement (width, margins or position in a row or grid) or as shown in shadcn's documented recipe for that component.
+  Do not override height, padding, colour, corners, rings, gaps or the alignment of its contents.
+  Use the component's `size` and `variant` options or style an element of TEA's own.
 - Tailwind 4 theme tokens live in `app/globals.css`; there is no Tailwind config file.
   Use semantic colours such as `bg-background` and `text-foreground`; dark mode is class-based via next-themes.
-- Merge classes with `cn()` from `@/lib/utils`, with the caller's `className` last.
+- New shadcn files import `cn` from the `cn` package.
+  In TEA's own code, merge classes with `cn()` from `@/lib/utils`, with the caller's `className` last.
   Use kebab-case filenames, PascalCase components and `{ComponentName}Props`.
 - Keep components presentational; data access goes through routes and actions, and state through the existing Zustand stores and hooks.
   Do not add imports from `store/` into node components; that cycle is being inverted.
