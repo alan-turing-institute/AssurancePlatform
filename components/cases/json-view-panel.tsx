@@ -531,6 +531,9 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 	// Escape dismisses completions first, then leaves full screen, then closes
 	// the sheet. Radix captures Escape on the document before CodeMirror sees
 	// it. CodeMirror ignores prevented events, so we close completions here.
+	// Radix's onEscapeKeyDown is the extension point; a React onKeyDownCapture
+	// handler cannot run ahead of Radix's document-level Escape listener in a
+	// real browser.
 	function handleEscapeKeyDown(event: KeyboardEvent) {
 		const view = loading ? null : editorViewRef.current;
 		if (view && completionStatus(view.state) !== null) {

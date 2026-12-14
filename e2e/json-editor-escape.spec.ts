@@ -123,7 +123,7 @@ test.describe("JSON editor — Escape with the completion list open", () => {
 		await expect(editor.dialog).toBeHidden();
 	});
 
-	test("in full screen, Escape closes the list, then leaves full screen, then closes the editor", async ({
+	test("in full screen, Escape closes the list, then leaves full screen, then dismisses the toggle's tooltip, then closes the editor", async ({
 		page,
 	}) => {
 		const editor = await openJsonEditor(page, await openCaseEditor(page));
@@ -147,6 +147,16 @@ test.describe("JSON editor — Escape with the completion list open", () => {
 		});
 		await expect(enterFullScreen).toBeFocused();
 		await expect(enterFullScreen).toHaveAttribute("aria-pressed", "false");
+		await expect(editor.dialog).toBeVisible();
+
+		const tooltip = page.getByRole("tooltip", {
+			name: "Enter full screen",
+			exact: true,
+		});
+		await expect(tooltip).toBeVisible();
+
+		await page.keyboard.press("Escape");
+		await expect(tooltip).toBeHidden();
 		await expect(editor.dialog).toBeVisible();
 
 		await page.keyboard.press("Escape");
