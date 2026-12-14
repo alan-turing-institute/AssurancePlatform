@@ -146,6 +146,7 @@ Keep secrets out of log entries.
   On a shadcn component, use classes only for placement (width, margins or position in a row or grid) or as shown in shadcn's documented recipe for that component.
   Do not override height, padding, colour, corners, rings, gaps or the alignment of its contents.
   Use the component's `size` and `variant` options or style an element of TEA's own.
+  The reduced-motion rule in `app/styles/shadcn.css` is the one global rule over shadcn's components; it only removes their enter and exit animation for people who ask for reduced motion.
 - Tailwind 4 theme tokens live in `app/globals.css`; there is no Tailwind config file.
   Use semantic colours such as `bg-background` and `text-foreground`; dark mode is class-based via next-themes.
 - New shadcn files import `cn` from the `cn` package.

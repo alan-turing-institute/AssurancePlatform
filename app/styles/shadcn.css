@@ -3,7 +3,9 @@
 
 /* Components fade, zoom and slide in and out through utility classes such as
    `data-[state=open]:animate-in`; a user who has asked for reduced motion gets
-   them without the motion. */
+   them without the motion. This block is deliberately unlayered, so it beats
+   Tailwind's layered utilities: inside a layer its selector would lose to
+   `data-[state=open]:animate-in`. */
 @media (prefers-reduced-motion: reduce) {
 	[class*="animate-in"],
 	[class*="animate-out"] {

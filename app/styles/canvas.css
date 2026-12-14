@@ -112,7 +112,7 @@
    `challenges` edge's arrowhead marker, a separate `<path>` in the same
    `<g>` — by `components/cases/support-edge.tsx` and `challenges-edge.tsx`
    when `data.highlighted` is set. A class, not inline `style.animation`,
-   so the `prefers-reduced-motion` override below can actually suppress it:
+   so the `prefers-reduced-motion` override in `app/globals.css` can actually suppress it:
    an inline style always beats an external rule of equal specificity. */
 @keyframes case-edge-highlight-dash {
 	to {
