@@ -1,0 +1,106 @@
+/* ========================================================================
+   Tiptap Editor Styles
+   ======================================================================== */
+
+.ProseMirror {
+	color: var(--foreground);
+	outline: none;
+	background-color: var(--background);
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+	float: left;
+	height: 0;
+	color: var(--muted-foreground);
+	pointer-events: none;
+	content: attr(data-placeholder);
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+	padding: 0 1rem;
+}
+
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror h4,
+.ProseMirror h5,
+.ProseMirror h6 {
+	margin-top: 2.5rem;
+	line-height: 1.1;
+	color: var(--foreground);
+	text-wrap: pretty;
+}
+
+.ProseMirror h1,
+.ProseMirror h2 {
+	margin-top: 3.5rem;
+	margin-bottom: 1.5rem;
+}
+
+.ProseMirror h1 {
+	font-size: 1.4rem;
+	font-weight: 600;
+}
+
+.ProseMirror h2 {
+	font-size: 1.2rem;
+	font-weight: 600;
+}
+
+.ProseMirror h3 {
+	font-size: 1.1rem;
+	font-weight: 600;
+}
+
+.ProseMirror blockquote {
+	padding-left: 1rem;
+	margin: 1.5rem 0;
+	font-style: italic;
+	color: var(--muted-foreground);
+	border-left: 3px solid var(--border);
+}
+
+.ProseMirror strong {
+	font-weight: 600;
+	color: var(--foreground);
+}
+
+.ProseMirror em {
+	color: var(--foreground);
+}
+
+.ProseMirror code {
+	padding: 0.2rem 0.4rem;
+	font-size: 0.875rem;
+	color: var(--foreground);
+	background-color: var(--muted);
+	border-radius: 0.25rem;
+}
+
+.ProseMirror pre {
+	padding: 1rem;
+	overflow-x: auto;
+	color: var(--foreground);
+	background-color: var(--muted);
+	border-radius: 0.5rem;
+}
+
+.ProseMirror pre code {
+	padding: 0;
+	background: none;
+}
+
+/* Ensure lists have proper spacing and colors */
+.ProseMirror ul li,
+.ProseMirror ol li {
+	margin: 0.25rem 0;
+	color: var(--foreground);
+}
+
+/* Selection styles */
+.ProseMirror ::selection {
+	color: var(--accent-foreground);
+	background-color: var(--accent);
+}

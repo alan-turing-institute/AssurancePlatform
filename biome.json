@@ -562,19 +562,6 @@
       }
     },
     {
-      "includes": ["app/globals.css"],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": { "maxLines": 522, "skipBlankLines": true }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["lib/services/case-permission-service.ts"],
       "linter": {
         "rules": {
