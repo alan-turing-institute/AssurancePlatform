@@ -25,7 +25,8 @@ Next.js ships documentation matched to the installed version in `node_modules/ne
 - `lib/auth/`: session validation, API tokens, client-IP extraction, token encryption.
 - `lib/logger.ts`: the structured logger.
 - `lib/plugins/`: the plugin manifest, slot registries, client bootstrap and the `tea.health` and `tea.assistant` plugins.
-- `components/ui/`: shadcn primitives; `components/cases/` and `components/shared/nodes/`: case canvas UI.
+- `components/ui/`: the existing Radix primitives; `components/ui-next/`: shadcn's Base UI components, as its installer writes them; `components/tea-ui/`: TEA's own wrappers.
+- `components/cases/` and `components/shared/nodes/`: case canvas UI.
 - `store/`: canvas and history state (Zustand); `hooks/` and `providers/`: UI state and context.
 - `prisma/`: schema, reviewed migrations and the development seed; `src/generated/prisma/`: generated client, untracked, never edit by hand.
 - `content/`: MDX documentation and curriculum; `docs/`: the database DBML and accepted-limitations specs (design records live outside the repo).

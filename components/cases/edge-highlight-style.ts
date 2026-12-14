@@ -37,7 +37,7 @@ export function buildAppearanceEdgeStyle(
  * Class applied to a `support`/`challenges` edge's own connector `<path>`
  * (not the `challenges` edge's arrowhead marker, a separate `<path>` in the
  * same `<g>`) when `data.highlighted` is set. Carries the moving-dash
- * animation — see `app/globals.css`'s `.case-edge__path--highlighted` rule
+ * animation — see `app/styles/canvas.css`'s `.case-edge__path--highlighted` rule
  * and its `prefers-reduced-motion: reduce` override — so a user who has
  * asked for reduced motion still gets the stroke change but not the motion.
  * Deliberately a class, not inline `style.animation`: an inline style
