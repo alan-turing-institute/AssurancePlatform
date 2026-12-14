@@ -11,6 +11,7 @@
         "@ai-sdk/react": "3.0.305",
         "@azure/communication-email": "^1.1.0",
         "@azure/storage-blob": "^12.34.0",
+        "@codemirror/autocomplete": "^6.20.3",
         "@codemirror/lang-json": "^6.0.2",
         "@codemirror/lint": "^6.9.7",
         "@codemirror/view": "^6.43.11",
@@ -106,7 +107,6 @@
       },
       "devDependencies": {
         "@biomejs/biome": "2.4.6",
-        "@codemirror/autocomplete": "^6.20.3",
         "@codemirror/state": "^6.7.4",
         "@playwright/test": "^1.66.0",
         "@semantic-release/changelog": "^6.0.3",
