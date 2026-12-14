@@ -1,10 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * Resolves once every animation and transition running on the element, or on
- * anything inside it, has finished. A dialog or popover fades and zooms as it
- * opens; its colours, and the keys it answers, are only settled after that.
- * An animation that is cancelled counts as finished.
+ * Resolves once every finite animation and transition running on the element,
+ * or on anything inside it, has finished. A dialog or popover fades and zooms
+ * as it opens; its colours, and the keys it answers, are only settled after
+ * that. An animation that is cancelled counts as finished; an endless one
+ * (a spinner, a pulse, the edge dash) is skipped, as it never finishes.
  */
 export async function waitForAnimationsToFinish(
 	locator: Locator
@@ -13,6 +14,11 @@ export async function waitForAnimationsToFinish(
 		Promise.all(
 			element
 				.getAnimations({ subtree: true })
+				.filter(
+					(animation) =>
+						animation.effect?.getComputedTiming().endTime !==
+						Number.POSITIVE_INFINITY
+				)
 				.map((animation) => animation.finished.catch(() => undefined))
 		)
 	);

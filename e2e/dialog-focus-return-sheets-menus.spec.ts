@@ -63,10 +63,11 @@ async function closeWithEscape(page: Page, { pause = false } = {}) {
 	}
 	await page.keyboard.press("Escape");
 	// A tooltip on the focused control may take the first Escape. It stays
-	// mounted until its exit animation ends; once it has gone, the dialog has
-	// either closed or still needs a second Escape.
+	// mounted until its exit animation ends; once it has gone, press a second
+	// Escape only if the dialog is still open. A dialog the first Escape closed
+	// keeps data-state="closed" while it fades out.
 	await expectNoTooltips(page);
-	if (await dialog.isVisible()) {
+	if (await dialog.and(page.locator('[data-state="open"]')).isVisible()) {
 		await page.keyboard.press("Escape");
 	}
 	await expect(dialog).toBeHidden();
