@@ -1,2 +1,12 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+
+/* Components fade, zoom and slide in and out through utility classes such as
+   `data-[state=open]:animate-in`; a user who has asked for reduced motion gets
+   them without the motion. */
+@media (prefers-reduced-motion: reduce) {
+	[class*="animate-in"],
+	[class*="animate-out"] {
+		animation: none;
+	}
+}
