@@ -44,6 +44,27 @@ describe("providerErrorMessage", () => {
 		expect(providerErrorMessage(wrapped, SECRETS)).toBe("Upstream overloaded");
 	});
 
+	it("gives the fixed sentence for the SDK's error around a failure of its own side, and keeps a provider's message that has a body", () => {
+		const local = new APICallError({
+			message: "Failed to process successful response",
+			cause: new Error("The response is larger than the allowed size."),
+			url: `${ADDRESS}/responses`,
+			requestBodyValues: {},
+			statusCode: 200,
+		});
+		const answered = new APICallError({
+			message: "Rate limited",
+			cause: new Error("parse detail"),
+			url: `${ADDRESS}/responses`,
+			requestBodyValues: {},
+			statusCode: 429,
+			responseBody: '{"error":{"message":"Rate limited"}}',
+		});
+
+		expect(providerErrorMessage(local, SECRETS)).toBe(PROVIDER_ERROR_TEXT);
+		expect(providerErrorMessage(answered, SECRETS)).toBe("Rate limited");
+	});
+
 	it.each([
 		["a failure that is not the provider's answer", new Error(`boom ${KEY}`)],
 		["a value that is not an error", `boom ${KEY}`],
