@@ -7,11 +7,12 @@
  * Each test imports a case of its own, so the claim text it looks for is
  * fixed and no other test can change it, and deletes the case afterwards.
  */
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import prisma from "@/lib/prisma";
 import { test as authTest, expect } from "./helpers/auth";
 import {
 	countPdfPages,
+	pdfBodyText,
 	pdfInfoTitle,
 	readDownload,
 	readWordFile,
@@ -67,6 +68,10 @@ const EXPORT_TIMEOUT_MS = 45_000;
 const PDF_END = /%%EOF(?:\r\n|\r|\n)?$/;
 const PDF_FILENAME = /\.pdf$/;
 const DOCX_FILENAME = /\.docx$/;
+// The toast region's accessible name, "Notifications alt+T".
+const NOTIFICATIONS = /^Notifications/;
+// A word of the claim text; line wraps and hyphenation can split a longer run.
+const CLAIM_WORD = "reaches";
 
 type ReportFormat = "PDF" | "Word";
 
@@ -80,7 +85,11 @@ const test = authTest.extend<{ exportCaseId: string }>({
 				`Importing the test case failed: ${response.status()} ${await response.text()}`
 			);
 		}
-		const { id } = (await response.json()) as { id: string };
+		const { id } = (await response.json()) as { id?: unknown };
+		// An undefined id would make the cleanup's deleteMany match every case.
+		if (typeof id !== "string" || id === "") {
+			throw new Error("Importing the test case returned no case id");
+		}
 		await use(id);
 		await prisma.assuranceCase.deleteMany({ where: { id } });
 	},
@@ -103,7 +112,7 @@ async function downloadReport(
 	).toBeVisible();
 
 	await new CaseEditorPage(page).exportButton.click();
-	const dialog = page.getByRole("dialog", { name: "Export Case" });
+	const dialog = page.getByRole("dialog", { name: "Export Case", exact: true });
 	await expect(dialog).toBeVisible();
 
 	const pageErrors: string[] = [];
@@ -113,16 +122,41 @@ async function downloadReport(
 	await expect(dialog.getByRole("combobox", { name: "Template" })).toHaveText(
 		"Full Report"
 	);
+	const toasts = page.getByRole("region", { name: NOTIFICATIONS });
 	const [download] = await Promise.all([
-		page.waitForEvent("download", { timeout: EXPORT_TIMEOUT_MS }),
-		dialog.getByRole("button", { name: `Download ${format}` }).click(),
+		downloadOrExportError(page, toasts),
+		dialog
+			.getByRole("button", { name: `Download ${format}`, exact: true })
+			.click(),
 	]);
 
-	await expect(
-		page.getByText("Export complete", { exact: true })
-	).toBeVisible();
-	await expect(page.getByText(`Document exported as ${format}`)).toBeVisible();
+	const success = toasts.locator("[data-sonner-toast]").filter({
+		has: page.getByText("Export complete", { exact: true }),
+	});
+	await expect(success).toBeVisible();
+	await expect(success).toContainText(`Document exported as ${format}`);
 	return { download, pageErrors };
+}
+
+/**
+ * Waits for the download, or fails with the description of the "Export failed"
+ * toast if that appears first, so a failed export is not seen only as a
+ * download timeout.
+ */
+async function downloadOrExportError(page: Page, toasts: Locator) {
+	const failure = toasts.locator("[data-sonner-toast]").filter({
+		has: page.getByText("Export failed", { exact: true }),
+	});
+	const outcome = await Promise.race([
+		page.waitForEvent("download", { timeout: EXPORT_TIMEOUT_MS }),
+		failure
+			.waitFor({ timeout: EXPORT_TIMEOUT_MS })
+			.then(() => failure.locator("[data-description]").innerText()),
+	]);
+	if (typeof outcome === "string") {
+		throw new Error(`The export failed: ${outcome}`);
+	}
+	return outcome;
 }
 
 test.describe("Document export", () => {
@@ -144,6 +178,7 @@ test.describe("Document export", () => {
 		expect(pdf.slice(-16)).toMatch(PDF_END);
 		expect(countPdfPages(pdf)).toBeGreaterThan(0);
 		expect(pdfInfoTitle(pdf)).toBe(CASE_NAME);
+		expect(pdfBodyText(pdf)).toContain(CLAIM_WORD);
 		expect(pageErrors).toEqual([]);
 	});
 

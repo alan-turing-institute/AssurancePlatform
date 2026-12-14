@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { inflateSync } from "node:zlib";
 import JSZip from "jszip";
 
 /**
@@ -31,7 +32,15 @@ const ESCAPED_CHARACTERS: Record<string, string> = {
 	f: "\f",
 };
 
-const CORE_TITLE = /<dc:title>([^<]*)<\/dc:title>/;
+// A compressed stream's body, between "stream" and "endstream".
+const FLATE_STREAM =
+	/\/FlateDecode[\s\S]*?>>\s*stream\r?\n([\s\S]*?)\r?\nendstream/g;
+// A text-showing operator in a content stream: "[<..> 12 <..>] TJ" or "<..> Tj".
+const SHOWN_TEXT =
+	/\[((?:<[0-9A-Fa-f]*>|[^\]])*)\]\s*TJ|<([0-9A-Fa-f]*)>\s*Tj/g;
+const HEX_PIECE = /<([0-9A-Fa-f]*)>/g;
+
+const CORE_TITLE = /<dc:title(?:\s[^>]*)?>([^<]*)<\/dc:title>/;
 const PARAGRAPH_END = /<\/w:p>/;
 // A text run's text, "<w:t>" or "<w:t xml:space=...>", not "<w:tbl>" or "<w:tc>".
 const RUN_TEXT = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g;
@@ -54,6 +63,41 @@ export async function readDownload(download: {
 /** How many page objects a PDF holds; `pdf` is the file read as Latin-1. */
 export function countPdfPages(pdf: string): number {
 	return pdf.match(PAGE_OBJECT)?.length ?? 0;
+}
+
+/**
+ * The text drawn on a PDF's pages, whitespace collapsed. It inflates each
+ * compressed stream and joins the strings its text operators show. The
+ * exporter uses only the built-in Helvetica faces, so a shown string's bytes
+ * are the text's own characters. Line wraps can split a phrase, so tests
+ * should look for single words.
+ */
+export function pdfBodyText(pdf: string): string {
+	const shown: string[] = [];
+	for (const [, body = ""] of pdf.matchAll(FLATE_STREAM)) {
+		const content = inflateStream(body);
+		for (const [, array, single] of content.matchAll(SHOWN_TEXT)) {
+			shown.push(shownString(array, single));
+		}
+	}
+	return shown.join(" ").replace(WHITESPACE, " ").trim();
+}
+
+function inflateStream(body: string): string {
+	try {
+		return inflateSync(Buffer.from(body, "latin1")).toString("latin1");
+	} catch {
+		return "";
+	}
+}
+
+function shownString(array?: string, single = ""): string {
+	const pieces = array
+		? [...array.matchAll(HEX_PIECE)].map(([, hex = ""]) => hex)
+		: [single];
+	return pieces
+		.map((hex) => Buffer.from(hex, "hex").toString("latin1"))
+		.join("");
 }
 
 /**
