@@ -1,172 +1,128 @@
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import {
-	renderWithoutProviders,
-	screen,
-} from "@/src/__tests__/utils/test-utils";
-import { Input } from "./input";
+import { Input } from "@/components/ui/input";
 
-// Regex constants for text matching
-const USERNAME_INPUT_REGEX = /username input/i;
+function Controlled({ onChange }: { onChange: (value: string) => void }) {
+	const [value, setValue] = useState("");
+	return (
+		<Input
+			aria-label="Name"
+			onChange={(e) => {
+				setValue(e.target.value);
+				onChange(e.target.value);
+			}}
+			value={value}
+		/>
+	);
+}
 
 describe("Input", () => {
-	it("should render with default props", () => {
-		renderWithoutProviders(<Input />);
+	it("accepts typing and reports each change", async () => {
+		const onChange = vi.fn();
+		render(<Controlled onChange={onChange} />);
 
-		const input = screen.getByRole("textbox");
-		expect(input).toBeInTheDocument();
-		expect(input).toHaveClass("flex", "h-10", "w-full", "rounded-md", "border");
+		await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "abc");
+
+		expect(onChange.mock.calls.map((c) => c[0])).toEqual(["a", "ab", "abc"]);
+		expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("abc");
 	});
 
-	it("should render with different input types", () => {
-		const { rerender } = renderWithoutProviders(<Input type="email" />);
-		expect(screen.getByRole("textbox")).toHaveAttribute("type", "email");
+	it("is not a textbox when type is password, and is found by its label", () => {
+		render(
+			<>
+				<label htmlFor="pw">Password</label>
+				<Input id="pw" type="password" />
+			</>
+		);
 
-		rerender(<Input type="password" />);
-		const passwordInput = screen.getByDisplayValue("");
-		expect(passwordInput).toHaveAttribute("type", "password");
-
-		rerender(<Input type="number" />);
-		expect(screen.getByRole("spinbutton")).toHaveAttribute("type", "number");
+		expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+		expect(screen.getByLabelText("Password")).toHaveAttribute(
+			"type",
+			"password"
+		);
 	});
 
-	it("should handle value changes", async () => {
+	it("takes the role matching its type", () => {
+		render(<Input aria-label="Amount" type="number" />);
+
+		expect(screen.getByRole("spinbutton", { name: "Amount" })).toBeInTheDocument();
+	});
+
+	it("is skipped by Tab and cannot be typed in when disabled", async () => {
 		const user = userEvent.setup();
-		const handleChange = vi.fn();
-
-		renderWithoutProviders(<Input onChange={handleChange} />);
-
-		const input = screen.getByRole("textbox");
-		await user.type(input, "test value");
-
-		expect(input).toHaveValue("test value");
-		expect(handleChange).toHaveBeenCalled();
-	});
-
-	it("should display placeholder text", () => {
-		renderWithoutProviders(<Input placeholder="Enter your name" />);
-
-		const input = screen.getByPlaceholderText("Enter your name");
-		expect(input).toBeInTheDocument();
-	});
-
-	it("should be disabled when disabled prop is true", () => {
-		renderWithoutProviders(<Input disabled />);
-
-		const input = screen.getByRole("textbox");
-		expect(input).toBeDisabled();
-		expect(input).toHaveClass(
-			"disabled:cursor-not-allowed",
-			"disabled:opacity-50"
-		);
-	});
-
-	it("should accept custom className", () => {
-		renderWithoutProviders(<Input className="custom-input-class" />);
-
-		const input = screen.getByRole("textbox");
-		expect(input).toHaveClass("custom-input-class");
-	});
-
-	it("should handle defaultValue", () => {
-		renderWithoutProviders(<Input defaultValue="default text" />);
-
-		const input = screen.getByRole("textbox");
-		expect(input).toHaveValue("default text");
-	});
-
-	it("should handle controlled value", () => {
-		const { rerender } = renderWithoutProviders(
-			<Input readOnly value="controlled value" />
+		render(
+			<>
+				<Input aria-label="Locked" defaultValue="x" disabled />
+				<button type="button">Next</button>
+			</>
 		);
 
-		const input = screen.getByRole("textbox");
-		expect(input).toHaveValue("controlled value");
+		await user.tab();
+		await user.type(screen.getByLabelText("Locked"), "yz");
 
-		rerender(<Input readOnly value="updated value" />);
-		expect(input).toHaveValue("updated value");
+		expect(screen.getByRole("button", { name: "Next" })).toHaveFocus();
+		expect(screen.getByLabelText("Locked")).toHaveValue("x");
 	});
 
-	it("should forward ref correctly", () => {
-		const ref = vi.fn();
+	it("can be focused but not changed when read-only", async () => {
+		const user = userEvent.setup();
+		render(<Input aria-label="Fixed" defaultValue="x" readOnly />);
 
-		renderWithoutProviders(<Input ref={ref} />);
+		await user.tab();
+		await user.keyboard("yz");
 
-		expect(ref).toHaveBeenCalledWith(expect.any(HTMLInputElement));
+		expect(screen.getByLabelText("Fixed")).toHaveFocus();
+		expect(screen.getByLabelText("Fixed")).toHaveValue("x");
 	});
 
-	it("should have correct accessibility attributes", () => {
-		renderWithoutProviders(
+	it("stops typing at maxLength", async () => {
+		render(<Input aria-label="Code" maxLength={3} />);
+
+		await userEvent.type(screen.getByLabelText("Code"), "abcdef");
+
+		expect(screen.getByLabelText("Code")).toHaveValue("abc");
+	});
+
+	it("passes native attributes through to the element", () => {
+		render(
 			<Input
-				aria-describedby="username-help"
-				aria-label="Username input"
-				required
+				aria-describedby="hint"
+				aria-label="Email"
+				autoComplete="email"
+				id="email"
+				inputMode="email"
+				placeholder="you@example.org"
 			/>
 		);
 
-		const input = screen.getByRole("textbox", { name: USERNAME_INPUT_REGEX });
-		expect(input).toHaveAttribute("aria-label", "Username input");
-		expect(input).toHaveAttribute("aria-describedby", "username-help");
-		expect(input).toBeRequired();
+		const input = screen.getByRole("textbox", { name: "Email" });
+		expect(input).toHaveAttribute("placeholder", "you@example.org");
+		expect(input).toHaveAttribute("autocomplete", "email");
+		expect(input).toHaveAttribute("inputmode", "email");
+		expect(input).toHaveAttribute("aria-describedby", "hint");
+		expect(input).toHaveAttribute("id", "email");
 	});
 
-	it("should handle focus and blur-sm events", async () => {
-		const user = userEvent.setup();
-		const handleFocus = vi.fn();
-		const handleBlur = vi.fn();
-
-		renderWithoutProviders(<Input onBlur={handleBlur} onFocus={handleFocus} />);
-
-		const input = screen.getByRole("textbox");
-
-		await user.click(input);
-		expect(handleFocus).toHaveBeenCalledTimes(1);
-
-		await user.tab();
-		expect(handleBlur).toHaveBeenCalledTimes(1);
-	});
-
-	it("should prevent input when readOnly", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(<Input readOnly value="readonly value" />);
-
-		const input = screen.getByRole("textbox");
-		await user.type(input, "should not change");
-
-		expect(input).toHaveValue("readonly value");
-	});
-
-	it("should handle file input type correctly", () => {
-		const { container } = renderWithoutProviders(
-			<Input accept=".jpg,.png" type="file" />
+	it("passes min and accept through to the element", () => {
+		render(
+			<>
+				<Input aria-label="Count" min={2} type="number" />
+				<Input aria-label="Upload" accept=".png" type="file" />
+			</>
 		);
 
-		// File inputs don't have a textbox role, query directly from container
-		const fileInput = container.querySelector('input[type="file"]');
-		expect(fileInput).toBeInTheDocument();
-		expect(fileInput).toHaveAttribute("type", "file");
-		expect(fileInput).toHaveAttribute("accept", ".jpg,.png");
+		expect(screen.getByLabelText("Count")).toHaveAttribute("min", "2");
+		expect(screen.getByLabelText("Upload")).toHaveAttribute("accept", ".png");
 	});
 
-	it("should have proper styling classes", () => {
-		renderWithoutProviders(<Input />);
+	it("lets a caller focus it through a ref", () => {
+		const ref = createRef<HTMLInputElement>();
+		render(<Input aria-label="Focus me" ref={ref} />);
 
-		const input = screen.getByRole("textbox");
-		expect(input).toHaveClass(
-			"flex",
-			"h-10",
-			"w-full",
-			"rounded-md",
-			"border",
-			"border-input",
-			"bg-background",
-			"px-3",
-			"py-2",
-			"text-sm",
-			"placeholder:text-muted-foreground",
-			"focus-visible:outline-hidden",
-			"focus-visible:ring-2"
-		);
+		ref.current?.focus();
+
+		expect(screen.getByLabelText("Focus me")).toHaveFocus();
 	});
 });
