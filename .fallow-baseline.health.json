@@ -183,11 +183,6 @@
         "count": 1
       }
     },
-    "components/cases/toggle-button.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "components/cases/trash-list.tsx": {
       "crap_moderate": {
         "count": 2
@@ -322,16 +317,6 @@
         "count": 1
       }
     },
-    "components/teams/create-team-dialog.tsx": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "components/teams/invite-member-dialog.tsx": {
-      "crap_high": {
-        "count": 1
-      }
-    },
     "components/teams/team-card.tsx": {
       "crap_high": {
         "count": 1
@@ -391,17 +376,6 @@
     "scripts/seed-darter-integration.ts": {
       "crap_high": {
         "count": 2
-      }
-    },
-    "src/__tests__/mocks/radix-ui-mocks.tsx": {
-      "crap_critical": {
-        "count": 1
-      },
-      "crap_high": {
-        "count": 2
-      },
-      "crap_moderate": {
-        "count": 4
       }
     },
     "src/__tests__/setup/dom-polyfills.ts": {
@@ -630,11 +604,6 @@
         "count": 1
       }
     },
-    "components/cases/toggle-button.tsx\u0000_handleToggle": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
     "components/cases/trash-list.tsx\u0000handlePurge": {
       "crap_moderate": {
         "count": 1
@@ -829,16 +798,6 @@
         "count": 1
       }
     },
-    "components/teams/create-team-dialog.tsx\u0000onSubmit": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "components/teams/invite-member-dialog.tsx\u0000onSubmit": {
-      "crap_high": {
-        "count": 1
-      }
-    },
     "components/teams/team-card.tsx\u0000TeamCard": {
       "crap_high": {
         "count": 1
@@ -931,34 +890,6 @@
     },
     "scripts/seed-darter-integration.ts\u0000parseArgs": {
       "crap_high": {
-        "count": 1
-      }
-    },
-    "src/__tests__/mocks/radix-ui-mocks.tsx\u0000<arrow>": {
-      "crap_moderate": {
-        "count": 2
-      }
-    },
-    "src/__tests__/mocks/radix-ui-mocks.tsx\u0000MockDropdownMenuItem": {
-      "crap_high": {
-        "count": 1
-      }
-    },
-    "src/__tests__/mocks/radix-ui-mocks.tsx\u0000MockDropdownMenuTrigger": {
-      "crap_moderate": {
-        "count": 1
-      }
-    },
-    "src/__tests__/mocks/radix-ui-mocks.tsx\u0000MockTooltipTrigger": {
-      "crap_critical": {
-        "count": 1
-      }
-    },
-    "src/__tests__/mocks/radix-ui-mocks.tsx\u0000handleKeyDown": {
-      "crap_high": {
-        "count": 1
-      },
-      "crap_moderate": {
         "count": 1
       }
     },
