@@ -1,5 +1,6 @@
 "use client";
 
+import { closeCompletion, completionStatus } from "@codemirror/autocomplete";
 import { json, jsonLanguage } from "@codemirror/lang-json";
 import { linter } from "@codemirror/lint";
 import { EditorView, hoverTooltip } from "@codemirror/view";
@@ -412,6 +413,7 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 	const [isFullScreen, setIsFullScreen] = useState(false);
 	const [wrapEnabled, setWrapEnabled] = useState(false);
 	const fullScreenButtonRef = useRef<HTMLButtonElement>(null);
+	const editorViewRef = useRef<EditorView>(null);
 
 	// Validation
 	const validation = useJsonValidation(draftContent);
@@ -526,43 +528,38 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 		}
 	}, [isOpen, fetchJson]);
 
-	const exitFullScreen = useCallback(() => {
+	// Escape dismisses completions first, then leaves full screen, then closes
+	// the sheet. Radix captures Escape on the document before CodeMirror sees
+	// it. CodeMirror ignores prevented events, so we close completions here.
+	// Radix's onEscapeKeyDown is the extension point; a React onKeyDownCapture
+	// handler cannot run ahead of Radix's document-level Escape listener in a
+	// real browser.
+	function handleEscapeKeyDown(event: KeyboardEvent) {
+		const view = loading ? null : editorViewRef.current;
+		if (view && completionStatus(view.state) !== null) {
+			event.preventDefault();
+			closeCompletion(view);
+			return;
+		}
+		if (!isFullScreen) {
+			return;
+		}
+		event.preventDefault();
 		setIsFullScreen(false);
 		fullScreenButtonRef.current?.focus();
-	}, []);
-
-	// Esc exits full-screen rather than closing the panel. Radix's Sheet
-	// registers its own Escape-to-close as a native document-level capture
-	// listener — it reaches the DOM before React's synthetic event system
-	// gets a chance to run anything of ours (a React onKeyDownCapture handler
-	// cannot stopPropagation() ahead of it; that only looked like it worked
-	// under jsdom, whose listener ordering differs from a real browser).
-	// Radix's own onEscapeKeyDown is the actual extension point: preventing
-	// its default here stops Radix's own close from running at all.
-	const handleEscapeKeyDown = useCallback(
-		(event: KeyboardEvent) => {
-			if (!isFullScreen) {
-				return;
-			}
-			event.preventDefault();
-			exitFullScreen();
-		},
-		[isFullScreen, exitFullScreen]
-	);
+	}
 
 	// Full screen doesn't persist across a close/reopen — reset it here,
 	// directly in the event that closes the panel, rather than in an effect
 	// that watches `isOpen` and adjusts state in response.
-	const handleSheetOpenChange = useCallback(
-		(open: boolean) => {
-			if (open) {
-				return;
-			}
-			setIsFullScreen(false);
-			onClose();
-		},
-		[onClose]
-	);
+	function handleSheetOpenChange(open: boolean) {
+		if (open) {
+			return;
+		}
+		editorViewRef.current = null;
+		setIsFullScreen(false);
+		onClose();
+	}
 
 	const handleCopy = useCallback(async (): Promise<boolean> => {
 		try {
@@ -691,10 +688,6 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 		validation.parsedData,
 	]);
 
-	const handleContentChange = useCallback((value: string) => {
-		setDraftContent(value);
-	}, []);
-
 	const editorTheme = resolvedTheme === "dark" ? "dark" : "light";
 
 	return (
@@ -774,7 +767,10 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 							}}
 							extensions={editorExtensions}
 							height="100%"
-							onChange={handleContentChange}
+							onChange={setDraftContent}
+							onCreateEditor={(view) => {
+								editorViewRef.current = view;
+							}}
 							theme={editorTheme}
 							value={draftContent || "No data available"}
 						/>
