@@ -302,8 +302,9 @@ describe("CaseSharingDialog people with access", () => {
 		expect(document.querySelectorAll("img")).toHaveLength(0);
 		expect(screen.queryAllByRole("img")).toHaveLength(0);
 		const urls = fetchMock.mock.calls.map(([url]) => String(url));
-		expect(urls.every((url) => url.startsWith("/api/"))).toBe(true);
-		expect(urls.some((url) => url.includes("example.com"))).toBe(false);
+		expect(urls.toSorted()).toEqual(
+			[PERMISSIONS.replace("GET ", ""), TEAMS.replace("GET ", "")].toSorted()
+		);
 	});
 });
 
