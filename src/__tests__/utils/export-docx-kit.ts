@@ -256,7 +256,7 @@ export interface DocxSection {
 	paragraphs: DocxParagraph[];
 }
 
-const SECTION_SPLIT = /(<w:sectPr>[\s\S]*?<\/w:sectPr>)/;
+const SECTION_PROPERTIES = /<w:sectPr>[\s\S]*?<\/w:sectPr>/g;
 const ORIENTATION = /<w:pgSz[^>]*w:orient="([^"]*)"/;
 const FOOTER_REFERENCE = /<w:footerReference[^>]*r:id="([^"]*)"/;
 const FOOTER_PART =
@@ -287,21 +287,28 @@ export async function docxSections(
 	const targets = relationshipTargets(
 		await docxPart(result, "word/_rels/document.xml.rels")
 	);
-	const parts = (await docxPart(result, "word/document.xml")).split(
-		SECTION_SPLIT
-	);
-	const sections: Promise<DocxSection>[] = [];
-	for (let i = 0; i + 1 < parts.length; i += 2) {
-		const body = parts[i] ?? "";
-		const properties = parts[i + 1] ?? "";
-		sections.push(
-			sectionFooter(result, targets, properties).then((footer) => ({
-				footer,
-				orientation: ORIENTATION.exec(properties)?.[1],
-				paragraphs: docxParagraphs(docxBody(body)),
-			}))
-		);
+	const xml = await docxPart(result, "word/document.xml");
+	const groups: DocxParagraph[][] = [];
+	let paragraphs: DocxParagraph[] = [];
+	for (const paragraph of docxParagraphs(docxBody(xml))) {
+		// A section's last paragraph can hold text or a picture after its sectPr.
+		paragraphs.push(paragraph);
+		if (paragraph.endsSection) {
+			groups.push(paragraphs);
+			paragraphs = [];
+		}
 	}
+	// The final sectPr is a direct child of the body.
+	groups.push(paragraphs);
+
+	const sections = Array.from(
+		xml.matchAll(SECTION_PROPERTIES),
+		async ([properties], index) => ({
+			footer: await sectionFooter(result, targets, properties),
+			orientation: ORIENTATION.exec(properties)?.[1],
+			paragraphs: groups[index] ?? [],
+		})
+	);
 	return await Promise.all(sections);
 }
 

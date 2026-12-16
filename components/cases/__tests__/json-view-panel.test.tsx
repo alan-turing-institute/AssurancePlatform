@@ -1,4 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { completionStatus, startCompletion } from "@codemirror/autocomplete";
+import { EditorView } from "@codemirror/view";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportCase } from "@/actions/export-case";
@@ -61,6 +63,29 @@ function resetStore(): void {
 describe("JsonViewPanel — full-screen toggle", () => {
 	beforeEach(() => {
 		resetStore();
+	});
+
+	it("Escape cancels a pending completion without leaving full screen", async () => {
+		const user = userEvent.setup();
+		const onClose = vi.fn();
+		render(<JsonViewPanel isOpen={true} onClose={onClose} />);
+		const toggle = await screen.findByRole("button", {
+			name: "Enter full screen",
+		});
+		await user.click(toggle);
+		const content = await screen.findByText("Root goal", { exact: false });
+		const view = EditorView.findFromDOM(content);
+		if (!view) {
+			throw new Error("Expected a mounted JSON editor");
+		}
+
+		// Send Escape to the sheet synchronously, before the completion query runs.
+		startCompletion(view);
+		expect(completionStatus(view.state)).toBe("pending");
+		fireEvent.keyDown(view.contentDOM, { key: "Escape" });
+		expect(onClose).not.toHaveBeenCalled();
+		expect(toggle).toHaveAttribute("aria-pressed", "true");
+		expect(completionStatus(view.state)).toBeNull();
 	});
 
 	it("enters full screen via the toolbar button, and Esc exits without closing the panel", async () => {

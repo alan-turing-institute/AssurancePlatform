@@ -1,21 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import {
-	renderWithoutProviders,
-	screen,
-} from "@/src/__tests__/utils/test-utils";
-
-// Regex constants for text matching
-const USERNAME_REGEX = /username/i;
-const EMAIL_REGEX = /email/i;
-const ENTER_USERNAME_REGEX = /enter username/i;
-const ENTER_EMAIL_REGEX = /enter email/i;
-const SUBMIT_REGEX = /submit/i;
-
-import { Button } from "./button";
 import {
 	Form,
 	FormControl,
@@ -24,229 +13,192 @@ import {
 	FormItem,
 	FormLabel,
 	FormMessage,
-} from "./form";
-import { Input } from "./input";
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
-const testSchema = z.object({
-	username: z.string().min(2, "Username must be at least 2 characters"),
-	email: z.string().email("Invalid email address"),
+const schema = z.object({
+	name: z.string().min(3, "Name is too short"),
+	notes: z.string().min(1, "Notes are required"),
 });
+type Values = z.infer<typeof schema>;
 
-type TestFormData = z.infer<typeof testSchema>;
+interface HarnessProps {
+	hideLabel?: boolean;
+	message?: ReactNode;
+	onValid?: (values: Values) => void;
+}
 
-describe("Form Components", () => {
-	const TestForm = ({
-		onSubmit,
-	}: {
-		onSubmit?: (data: TestFormData) => void;
-	}) => {
-		const form = useForm<TestFormData>({
-			resolver: zodResolver(testSchema),
-			defaultValues: {
-				username: "",
-				email: "",
-			},
-		});
+function Harness({ hideLabel, message, onValid = () => undefined }: HarnessProps) {
+	const form = useForm<Values>({
+		resolver: zodResolver(schema),
+		defaultValues: { name: "", notes: "" },
+	});
+	return (
+		<Form {...form}>
+			<form onSubmit={form.handleSubmit(onValid)}>
+				<FormField
+					control={form.control}
+					name="name"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel className={hideLabel ? "sr-only" : undefined}>
+								Name
+							</FormLabel>
+							<FormControl>
+								<Input {...field} />
+							</FormControl>
+							<FormDescription>At least three letters</FormDescription>
+							<FormMessage>{message}</FormMessage>
+						</FormItem>
+					)}
+				/>
+				<FormField
+					control={form.control}
+					name="notes"
+					render={({ field }) => (
+						<FormItem>
+							<FormLabel>Notes</FormLabel>
+							<FormControl>
+								<Textarea {...field} />
+							</FormControl>
+							<FormMessage />
+						</FormItem>
+					)}
+				/>
+				<button type="submit">Save</button>
+			</form>
+		</Form>
+	);
+}
 
-		return (
-			<Form {...form}>
-				<form
-					className="space-y-4"
-					onSubmit={form.handleSubmit(onSubmit || vi.fn())}
-				>
-					<FormField
-						control={form.control}
-						name="username"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Username</FormLabel>
-								<FormControl>
-									<Input placeholder="Enter username" {...field} />
-								</FormControl>
-								<FormDescription>
-									This is your public display name.
-								</FormDescription>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-					<FormField
-						control={form.control}
-						name="email"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Email</FormLabel>
-								<FormControl>
-									<Input placeholder="Enter email" type="email" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-					<Button type="submit">Submit</Button>
-				</form>
-			</Form>
-		);
-	};
+const submit = () => userEvent.click(screen.getByRole("button", { name: "Save" }));
+const nameBox = () => screen.getByRole("textbox", { name: "Name" });
 
-	it("should render form with all components", () => {
-		renderWithoutProviders(<TestForm />);
+describe("Form", () => {
+	it("names the control by its label and focuses it when the label is clicked", async () => {
+		render(<Harness />);
 
-		expect(screen.getByLabelText(USERNAME_REGEX)).toBeInTheDocument();
-		expect(screen.getByLabelText(EMAIL_REGEX)).toBeInTheDocument();
-		expect(
-			screen.getByPlaceholderText(ENTER_USERNAME_REGEX)
-		).toBeInTheDocument();
-		expect(screen.getByPlaceholderText(ENTER_EMAIL_REGEX)).toBeInTheDocument();
-		expect(
-			screen.getByText("This is your public display name.")
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("button", { name: SUBMIT_REGEX })
-		).toBeInTheDocument();
+		await userEvent.click(screen.getByText("Name"));
+
+		expect(nameBox()).toHaveFocus();
 	});
 
-	it("should show validation errors for required fields", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<TestForm />);
+	it("keeps the name when the label is visually hidden", () => {
+		render(<Harness hideLabel />);
 
-		const submitButton = screen.getByRole("button", { name: SUBMIT_REGEX });
-		await user.click(submitButton);
-
-		expect(
-			screen.getByText("Username must be at least 2 characters")
-		).toBeInTheDocument();
-		expect(screen.getByText("Invalid email address")).toBeInTheDocument();
+		expect(nameBox()).toBeInTheDocument();
 	});
 
-	it("should submit form with valid data", async () => {
-		const user = userEvent.setup();
-		const mockSubmit = vi.fn();
-		renderWithoutProviders(<TestForm onSubmit={mockSubmit} />);
+	it("keeps two fields on one page apart: each label names only its own control", async () => {
+		render(<Harness />);
 
-		const usernameInput = screen.getByLabelText(USERNAME_REGEX);
-		const emailInput = screen.getByLabelText(EMAIL_REGEX);
+		await userEvent.click(screen.getByText("Notes"));
 
-		await user.type(usernameInput, "testuser");
-		await user.type(emailInput, "test@example.com");
+		expect(screen.getByRole("textbox", { name: "Notes" })).toHaveFocus();
+		expect(nameBox()).not.toHaveFocus();
+		expect(nameBox().id).not.toBe(screen.getByRole("textbox", { name: "Notes" }).id);
+	});
 
-		const submitButton = screen.getByRole("button", { name: SUBMIT_REGEX });
-		await user.click(submitButton);
+	it("starts valid, with no message", () => {
+		render(<Harness />);
 
-		// React Hook Form's handleSubmit passes form data as the first argument
-		expect(mockSubmit).toHaveBeenCalledWith(
-			{
-				username: "testuser",
-				email: "test@example.com",
-			},
-			expect.any(Object) // The submit event is passed as second argument
+		expect(nameBox()).toHaveAttribute("aria-invalid", "false");
+		expect(screen.queryByText("Name is too short")).not.toBeInTheDocument();
+	});
+
+	it("shows the schema message, marks the control invalid and describes it by the message", async () => {
+		render(<Harness />);
+
+		await submit();
+
+		expect(await screen.findByText("Name is too short")).toBeInTheDocument();
+		expect(nameBox()).toHaveAttribute("aria-invalid", "true");
+		expect(nameBox()).toHaveAccessibleDescription(
+			expect.stringContaining("Name is too short")
 		);
 	});
 
-	it("should clear validation errors when valid input is provided", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<TestForm />);
+	it("includes the help text in the description with and without an error", async () => {
+		render(<Harness />);
+		expect(nameBox()).toHaveAccessibleDescription("At least three letters");
 
-		// First trigger validation errors
-		const submitButton = screen.getByRole("button", { name: SUBMIT_REGEX });
-		await user.click(submitButton);
+		await submit();
 
-		expect(
-			screen.getByText("Username must be at least 2 characters")
-		).toBeInTheDocument();
-
-		// Then provide valid input
-		const usernameInput = screen.getByLabelText(USERNAME_REGEX);
-		await user.type(usernameInput, "validuser");
-
-		// Error should be cleared
-		expect(
-			screen.queryByText("Username must be at least 2 characters")
-		).not.toBeInTheDocument();
-	});
-
-	it("should have proper accessibility attributes", () => {
-		renderWithoutProviders(<TestForm />);
-
-		const usernameInput = screen.getByLabelText(USERNAME_REGEX);
-		const emailInput = screen.getByLabelText(EMAIL_REGEX);
-
-		// Check that inputs are properly labeled
-		expect(usernameInput).toHaveAccessibleName("Username");
-		expect(emailInput).toHaveAccessibleName("Email");
-
-		// Check that description is properly associated
-		const _description = screen.getByText("This is your public display name.");
-		expect(usernameInput).toHaveAccessibleDescription(
-			"This is your public display name."
+		await screen.findByText("Name is too short");
+		expect(nameBox()).toHaveAccessibleDescription(
+			expect.stringContaining("At least three letters")
 		);
 	});
 
-	it("should mark form fields as invalid when there are errors", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<TestForm />);
+	it("clears the message and the invalid state once the value is corrected", async () => {
+		render(<Harness />);
+		await submit();
+		await screen.findByText("Name is too short");
 
-		const submitButton = screen.getByRole("button", { name: SUBMIT_REGEX });
-		await user.click(submitButton);
+		await userEvent.type(nameBox(), "Ada");
 
-		const usernameInput = screen.getByLabelText(USERNAME_REGEX);
-		const emailInput = screen.getByLabelText(EMAIL_REGEX);
-
-		expect(usernameInput).toHaveAttribute("aria-invalid", "true");
-		expect(emailInput).toHaveAttribute("aria-invalid", "true");
+		expect(screen.queryByText("Name is too short")).not.toBeInTheDocument();
+		expect(nameBox()).toHaveAttribute("aria-invalid", "false");
 	});
 
-	it("should handle FormLabel error state styling", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<TestForm />);
+	it("shows the message's children when there is no error", () => {
+		render(<Harness message="Looks fine" />);
 
-		const submitButton = screen.getByRole("button", { name: SUBMIT_REGEX });
-		await user.click(submitButton);
-
-		// Wait for validation to trigger
-		await screen.findByText("Username must be at least 2 characters");
-
-		const usernameLabel = screen.getByText("Username");
-		expect(usernameLabel).toHaveClass("text-destructive");
+		expect(screen.getByText("Looks fine")).toBeInTheDocument();
 	});
 
-	it("should handle controlled form field updates", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<TestForm />);
+	it("replaces the children with the error text once there is an error", async () => {
+		render(<Harness message="Looks fine" />);
 
-		const usernameInput = screen.getByLabelText(USERNAME_REGEX);
+		await submit();
 
-		await user.type(usernameInput, "newuser");
-		expect(usernameInput).toHaveValue("newuser");
-
-		await user.clear(usernameInput);
-		expect(usernameInput).toHaveValue("");
+		expect(await screen.findByText("Name is too short")).toBeInTheDocument();
+		expect(screen.queryByText("Looks fine")).not.toBeInTheDocument();
 	});
 
-	it("should render FormMessage only when there is an error", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<TestForm />);
+	it("does not announce the error as a live region", async () => {
+		render(<Harness />);
 
-		// Initially no error messages should be shown
-		expect(
-			screen.queryByText("Username must be at least 2 characters")
-		).not.toBeInTheDocument();
+		await submit();
 
-		// Trigger validation
-		const submitButton = screen.getByRole("button", { name: SUBMIT_REGEX });
-		await user.click(submitButton);
-
-		// Now error messages should be visible
-		expect(
-			screen.getByText("Username must be at least 2 characters")
-		).toBeInTheDocument();
+		const message = await screen.findByText("Name is too short");
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(message).not.toHaveAttribute("aria-live");
+		expect(message).not.toHaveAttribute("role");
 	});
 
-	it("should render FormDescription consistently", () => {
-		renderWithoutProviders(<TestForm />);
+	it("moves focus to the first invalid control when submitted", async () => {
+		render(<Harness />);
 
-		const description = screen.getByText("This is your public display name.");
-		expect(description).toBeInTheDocument();
-		expect(description).toHaveClass("text-sm", "text-muted-foreground");
+		await submit();
+
+		await screen.findByText("Name is too short");
+		expect(nameBox()).toHaveFocus();
+	});
+
+	it("moves focus to the first invalid textarea when only it is invalid", async () => {
+		render(<Harness />);
+		await userEvent.type(nameBox(), "Ada");
+
+		await submit();
+
+		await screen.findByText("Notes are required");
+		expect(screen.getByRole("textbox", { name: "Notes" })).toHaveFocus();
+	});
+
+	it("submits the values typed into the controls", async () => {
+		const onValid = vi.fn();
+		render(<Harness onValid={onValid} />);
+
+		await userEvent.type(nameBox(), "Ada");
+		await userEvent.type(screen.getByRole("textbox", { name: "Notes" }), "hi");
+		await submit();
+
+		await vi.waitFor(() => expect(onValid).toHaveBeenCalledTimes(1));
+		expect(onValid).toHaveBeenCalledWith(
+			{ name: "Ada", notes: "hi" },
+			expect.anything()
+		);
 	});
 });
