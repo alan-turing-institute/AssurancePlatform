@@ -1,18 +1,7 @@
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import {
-	renderWithoutProviders,
-	screen,
-} from "@/src/__tests__/utils/test-utils";
-
-// Regex constants for text matching
-const OPEN_DIALOG_REGEX = /open dialog/i;
-const CANCEL_REGEX = /cancel/i;
-const CLOSE_REGEX = /close/i;
-const CONFIRM_REGEX = /confirm/i;
-const OPEN_REGEX = /open/i;
-
-import { Button } from "./button";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
 import {
 	Dialog,
 	DialogClose,
@@ -22,201 +11,235 @@ import {
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
-} from "./dialog";
+} from "@/components/ui/dialog";
+
+type ContentProps = Partial<React.ComponentProps<typeof DialogContent>>;
+
+function Harness({
+	onOpenChange,
+	contentProps,
+	startOpen = true,
+}: {
+	onOpenChange?: (open: boolean) => void;
+	contentProps?: ContentProps;
+	startOpen?: boolean;
+}) {
+	const [open, setOpen] = useState(startOpen);
+	return (
+		<>
+			<button onClick={() => setOpen(true)} type="button">
+				Open it
+			</button>
+			<button type="button">Outside action</button>
+			<Dialog
+				onOpenChange={(next) => {
+					onOpenChange?.(next);
+					setOpen(next);
+				}}
+				open={open}
+			>
+				<DialogContent {...contentProps}>
+					<DialogHeader>
+						<DialogTitle>Edit item</DialogTitle>
+						<DialogDescription>Change the item details.</DialogDescription>
+					</DialogHeader>
+					<input aria-label="Name" />
+					<DialogFooter>
+						<DialogClose asChild>
+							<button type="button">Cancel</button>
+						</DialogClose>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</>
+	);
+}
+
+const dialog = () => screen.getByRole("dialog", { name: "Edit item" });
 
 describe("Dialog", () => {
-	const DialogDemo = () => (
-		<Dialog>
-			<DialogTrigger asChild>
-				<Button>Open Dialog</Button>
-			</DialogTrigger>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>Dialog Title</DialogTitle>
-					<DialogDescription>This is a dialog description</DialogDescription>
-				</DialogHeader>
-				<div>Dialog body content</div>
-				<DialogFooter>
-					<DialogClose asChild>
-						<Button variant="outline">Cancel</Button>
-					</DialogClose>
-					<Button>Confirm</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
-	);
+	it("is a dialog named by its title and described by its description", () => {
+		render(<Harness />);
 
-	it("should render dialog trigger correctly", () => {
-		renderWithoutProviders(<DialogDemo />);
-
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		expect(trigger).toBeInTheDocument();
+		expect(dialog()).toHaveAccessibleDescription("Change the item details.");
 	});
 
-	it("should open dialog when trigger is clicked", async () => {
+	it("has a Close button that closes it and reports false", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
+		const onOpenChange = vi.fn();
+		render(<Harness onOpenChange={onOpenChange} />);
 
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
+		await user.click(screen.getByRole("button", { name: "Close" }));
 
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
-		expect(screen.getByText("Dialog Title")).toBeInTheDocument();
-		expect(
-			screen.getByText("This is a dialog description")
-		).toBeInTheDocument();
-		expect(screen.getByText("Dialog body content")).toBeInTheDocument();
-	});
-
-	it("should close dialog when close button is clicked", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
-
-		// Open dialog
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
-
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
-
-		// Close dialog using cancel button
-		const cancelButton = screen.getByRole("button", { name: CANCEL_REGEX });
-		await user.click(cancelButton);
-
+		expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
 
-	it("should close dialog when X button is clicked", async () => {
+	it("moves focus inside when it opens", () => {
+		render(<Harness />);
+
+		expect(dialog()).toContainElement(document.activeElement as HTMLElement);
+	});
+
+	it("keeps Tab and Shift+Tab inside, cycling", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
+		render(<Harness />);
 
-		// Open dialog
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
+		for (let i = 0; i < 6; i++) {
+			await user.tab();
+			expect(dialog()).toContainElement(document.activeElement as HTMLElement);
+		}
+		for (let i = 0; i < 6; i++) {
+			await user.tab({ shift: true });
+			expect(dialog()).toContainElement(document.activeElement as HTMLElement);
+		}
+	});
 
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
+	it("closes on Escape and reports false", async () => {
+		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		render(<Harness onOpenChange={onOpenChange} />);
 
-		// Close dialog using X button
-		const closeButton = screen.getByRole("button", { name: CLOSE_REGEX });
-		await user.click(closeButton);
+		await user.keyboard("{Escape}");
 
+		expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 	});
 
-	it("should close dialog when escape key is pressed", async () => {
+	it("stays open on Escape when onEscapeKeyDown prevents the default", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
-
-		// Open dialog
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
-
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
-
-		// Close dialog with escape key
-		await user.keyboard("[Escape]");
-
-		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-	});
-
-	it("should have proper accessibility attributes", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
-
-		// Open dialog
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
-
-		const dialog = screen.getByRole("dialog");
-		expect(dialog).toBeInTheDocument();
-
-		// Check for proper labeling
-		expect(dialog).toHaveAccessibleName("Dialog Title");
-		expect(dialog).toHaveAccessibleDescription("This is a dialog description");
-	});
-
-	it("should render DialogHeader with correct styling", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
-
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
-
-		const title = screen.getByText("Dialog Title");
-		expect(title).toHaveClass(
-			"text-lg",
-			"font-semibold",
-			"leading-none",
-			"tracking-tight"
+		render(
+			<Harness
+				contentProps={{ onEscapeKeyDown: (e) => e.preventDefault() }}
+			/>
 		);
 
-		const description = screen.getByText("This is a dialog description");
-		expect(description).toHaveClass("text-sm", "text-muted-foreground");
+		await user.keyboard("{Escape}");
+
+		expect(dialog()).toBeInTheDocument();
 	});
 
-	it("should render DialogFooter with correct layout", async () => {
-		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
+	it("closes on a press outside the content", async () => {
+		const user = userEvent.setup({ pointerEventsCheck: 0 });
+		const onOpenChange = vi.fn();
+		render(<Harness onOpenChange={onOpenChange} />);
 
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
+		await user.pointer({ keys: "[MouseLeft]", target: document.documentElement });
 
-		const cancelButton = screen.getByRole("button", { name: CANCEL_REGEX });
-		const confirmButton = screen.getByRole("button", { name: CONFIRM_REGEX });
-
-		expect(cancelButton).toBeInTheDocument();
-		expect(confirmButton).toBeInTheDocument();
-	});
-
-	it("should handle controlled dialog state", () => {
-		const ControlledDialog = ({ open }: { open: boolean }) => (
-			<Dialog open={open}>
-				<DialogContent>
-					<DialogTitle>Controlled Dialog</DialogTitle>
-				</DialogContent>
-			</Dialog>
-		);
-
-		const { rerender } = renderWithoutProviders(
-			<ControlledDialog open={false} />
-		);
+		expect(onOpenChange).toHaveBeenCalledWith(false);
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-
-		rerender(<ControlledDialog open={true} />);
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
-		expect(screen.getByText("Controlled Dialog")).toBeInTheDocument();
 	});
 
-	it("should accept custom className for DialogContent", async () => {
-		const user = userEvent.setup();
+	it("stays open on an outside press when onInteractOutside prevents the default", async () => {
+		const user = userEvent.setup({ pointerEventsCheck: 0 });
+		render(
+			<Harness
+				contentProps={{ onInteractOutside: (e) => e.preventDefault() }}
+			/>
+		);
 
-		const CustomDialog = () => (
+		await user.pointer({ keys: "[MouseLeft]", target: document.documentElement });
+
+		expect(dialog()).toBeInTheDocument();
+	});
+
+	it("stays open on an outside press when onPointerDownOutside prevents the default", async () => {
+		const user = userEvent.setup({ pointerEventsCheck: 0 });
+		render(
+			<Harness
+				contentProps={{ onPointerDownOutside: (e) => e.preventDefault() }}
+			/>
+		);
+
+		await user.pointer({ keys: "[MouseLeft]", target: document.documentElement });
+
+		expect(dialog()).toBeInTheDocument();
+	});
+
+	it("does not close on a press inside the content", async () => {
+		const user = userEvent.setup();
+		render(<Harness />);
+
+		await user.click(screen.getByRole("textbox", { name: "Name" }));
+
+		expect(dialog()).toBeInTheDocument();
+	});
+
+	it("runs onOpenAutoFocus while the opener still has focus", async () => {
+		const user = userEvent.setup();
+		const seen: Array<Element | null> = [];
+		render(
+			<Harness
+				contentProps={{ onOpenAutoFocus: () => seen.push(document.activeElement) }}
+				startOpen={false}
+			/>
+		);
+		const opener = screen.getByRole("button", { name: "Open it" });
+
+		await user.click(opener);
+
+		expect(seen).toEqual([opener]);
+	});
+
+	it("keeps focus on the element chosen in onCloseAutoFocus", async () => {
+		const user = userEvent.setup();
+		render(
+			<Harness
+				contentProps={{
+					onCloseAutoFocus: (e) => {
+						e.preventDefault();
+						screen.getByRole("button", { name: "Outside action" }).focus();
+					},
+				}}
+			/>
+		);
+
+		await user.keyboard("{Escape}");
+
+		expect(screen.getByRole("button", { name: "Outside action" })).toHaveFocus();
+	});
+
+	it("returns focus to a DialogTrigger when it closes", async () => {
+		const user = userEvent.setup();
+		render(
 			<Dialog>
-				<DialogTrigger asChild>
-					<Button>Open</Button>
-				</DialogTrigger>
-				<DialogContent className="custom-dialog-class">
-					<DialogTitle>Custom Dialog</DialogTitle>
+				<DialogTrigger>Launch</DialogTrigger>
+				<DialogContent>
+					<DialogTitle>Edit item</DialogTitle>
+					<DialogDescription>Details</DialogDescription>
 				</DialogContent>
 			</Dialog>
 		);
 
-		renderWithoutProviders(<CustomDialog />);
+		await user.click(screen.getByRole("button", { name: "Launch" }));
+		expect(dialog()).toBeInTheDocument();
+		await user.keyboard("{Escape}");
 
-		const trigger = screen.getByRole("button", { name: OPEN_REGEX });
-		await user.click(trigger);
-
-		const dialog = screen.getByRole("dialog");
-		expect(dialog).toHaveClass("custom-dialog-class");
+		expect(screen.getByRole("button", { name: "Launch" })).toHaveFocus();
 	});
 
-	it("should prevent body scroll when dialog is open", async () => {
+	it("names a DialogClose child by its own text and closes on it", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(<DialogDemo />);
+		render(<Harness />);
 
-		const trigger = screen.getByRole("button", { name: OPEN_DIALOG_REGEX });
-		await user.click(trigger);
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-		// Radix Dialog should handle body scroll prevention automatically
-		expect(screen.getByRole("dialog")).toBeInTheDocument();
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+
+	it("hides the rest of the page from assistive technology while open", () => {
+		render(<Harness />);
+
+		expect(
+			screen.queryByRole("button", { name: "Outside action" })
+		).not.toBeInTheDocument();
+	});
+
+	it("puts nothing in the page when closed", () => {
+		render(<Harness startOpen={false} />);
+
+		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+		expect(screen.queryByText("Edit item")).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Outside action" })).toBeInTheDocument();
 	});
 });

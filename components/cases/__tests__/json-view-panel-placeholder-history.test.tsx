@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyRedo, applyUndo } from "@/lib/services/history-service";
+import type { ElementChange } from "@/lib/case/tree-diff";
+import { toast } from "@/lib/toast";
 import useHistoryStore from "@/store/history-store";
 import useStore from "@/store/store";
 import type { HistoryCommand } from "@/types/history";
@@ -81,12 +82,17 @@ function claim(markers: Partial<DocNode> = {}): DocNode {
 }
 
 let served: Doc = docFor("CASE", placeholderGoal());
+let unreadable = false;
 
 vi.mock("@/actions/export-case", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/actions/export-case")>();
 	return {
 		...actual,
-		exportCase: vi.fn(async () => ({ data: structuredClone(served) })),
+		exportCase: vi.fn(async () =>
+			unreadable
+				? { error: "The case could not be read" }
+				: { data: structuredClone(served) }
+		),
 	};
 });
 
@@ -115,17 +121,28 @@ function showCase(kind: Kind): void {
 }
 
 const fetchMock = vi.fn();
+let afterBatch: Doc | null = null;
+let unreadableAfterBatch = false;
 
 beforeEach(() => {
 	fetchMock.mockReset();
-	fetchMock.mockImplementation(() =>
-		Promise.resolve({
+	unreadable = false;
+	unreadableAfterBatch = false;
+	afterBatch = null;
+	fetchMock.mockImplementation((url: string) => {
+		// Once the batch is applied, the server holds the edited case.
+		if (String(url).endsWith("/batch") && afterBatch) {
+			served = afterBatch;
+			unreadable = unreadableAfterBatch;
+		}
+		return Promise.resolve({
 			ok: true,
 			json: () =>
 				Promise.resolve({ summary: { created: 0, updated: 1, deleted: 0 } }),
-		} as Response)
-	);
+		} as Response);
+	});
 	vi.stubGlobal("fetch", fetchMock);
+	vi.mocked(toast).mockClear();
 	useHistoryStore.setState({
 		caseId: null,
 		undoStack: [],
@@ -138,8 +155,16 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-/** Opens the JSON editor on `served`, replaces its text with `edited` and applies it. */
-async function applyEditedDocument(edited: Doc): Promise<void> {
+/**
+ * Opens the JSON editor on `served`, replaces its text with `edited` and
+ * applies it. The server then holds `readBack`, which is `edited` unless a
+ * document is given.
+ */
+async function applyEditedDocument(
+	edited: Doc,
+	readBack: Doc = edited
+): Promise<void> {
+	afterBatch = readBack;
 	const user = userEvent.setup();
 	render(<JsonViewPanel isOpen={true} onClose={vi.fn()} />);
 	const content = await waitFor(() => {
@@ -152,8 +177,7 @@ async function applyEditedDocument(edited: Doc): Promise<void> {
 	await user.keyboard("{Control>}a{/Control}");
 	// Paste, not keyboard(): the text is full of braces.
 	await user.paste(JSON.stringify(edited, null, 2));
-	// Apply enables once the debounced validation has run, and the entry is
-	// recorded once the batch request has answered: both can outlast the
+	// Apply enables once the debounced validation has run: it can outlast the
 	// default wait on a slow machine.
 	await waitFor(
 		() => {
@@ -162,6 +186,11 @@ async function applyEditedDocument(edited: Doc): Promise<void> {
 		{ timeout: SLOW_WAIT_MS }
 	);
 	await user.click(screen.getByRole("button", { name: APPLY_PATTERN }));
+}
+
+/** Applies the edit and waits for the entry it records. */
+async function applyAndRecord(edited: Doc, readBack: Doc = edited) {
+	await applyEditedDocument(edited, readBack);
 	await waitFor(
 		() => {
 			expect(useHistoryStore.getState().undoStack).toHaveLength(1);
@@ -170,29 +199,28 @@ async function applyEditedDocument(edited: Doc): Promise<void> {
 	);
 }
 
-function recordedCommand(elementId = ROOT_ID): HistoryCommand {
+/** The one batch command the edit recorded: the changes that undo it and redo it. */
+function recordedBatch(): NonNullable<HistoryCommand["batch"]> {
 	const entry = useHistoryStore.getState().undoStack.at(-1);
-	const command = entry?.commands.find((c) => c.elementId === elementId);
-	if (!command) {
-		throw new Error("The JSON editor recorded nothing for that element");
+	const batch = entry?.commands[0]?.batch;
+	if (!batch) {
+		throw new Error("The JSON editor recorded no batch command");
 	}
-	return command;
+	return batch;
 }
 
-/** The body of the request that replays `command` against its element. */
-async function replayBody(
-	replay: (command: HistoryCommand) => Promise<void>,
-	command: HistoryCommand
-): Promise<Record<string, unknown>> {
-	fetchMock.mockClear();
-	await replay(command);
-	const call = fetchMock.mock.calls.find(
-		([url]) => url === `/api/elements/${command.elementId}`
+/** The data of the update to `elementId` in a list of changes. */
+function updateData(
+	changes: ElementChange[],
+	elementId = ROOT_ID
+): Record<string, unknown> {
+	const change = changes.find(
+		(c) => c.type === "update" && c.elementId === elementId
 	);
-	if (!call) {
-		throw new Error("The replay sent no request for the element");
+	if (change?.type !== "update") {
+		throw new Error("The list holds no update for that element");
 	}
-	return JSON.parse((call[1] as RequestInit).body as string);
+	return { ...change.data };
 }
 
 describe("the JSON editor's history for a placeholder goal in a case", () => {
@@ -202,9 +230,11 @@ describe("the JSON editor's history for a placeholder goal in a case", () => {
 	});
 
 	const written = () => docFor("CASE", placeholderGoal("The system is safe"));
+	// The server takes the marker off a placeholder that has been written to.
+	const readBack = () => docFor("CASE", plainGoal("The system is safe"));
 
 	it("sends only the text to the batch route, leaving the marker for the server to take off", async () => {
-		await applyEditedDocument(written());
+		await applyAndRecord(written(), readBack());
 
 		const batch = fetchMock.mock.calls.find(([url]) =>
 			String(url).endsWith("/batch")
@@ -219,82 +249,87 @@ describe("the JSON editor's history for a placeholder goal in a case", () => {
 		]);
 	});
 
-	it("records the placeholder, with its hint and empty text, as the state before, and the marker off as the state after", async () => {
-		await applyEditedDocument(written());
+	it("records one batch command for the whole edit", async () => {
+		await applyAndRecord(written(), readBack());
 
-		const command = recordedCommand();
-		expect(command.before).toMatchObject({
+		const entry = useHistoryStore.getState().undoStack.at(-1);
+		expect(entry?.commands).toHaveLength(1);
+		expect(entry?.commands[0]).toMatchObject({
+			type: "batch",
+			batch: { caseId: "case-1" },
+		});
+	});
+
+	it("puts the placeholder, with its hint and empty text, back on Undo", async () => {
+		await applyAndRecord(written(), readBack());
+
+		expect(updateData(recordedBatch().undo)).toEqual({
 			description: "",
 			isPlaceholder: true,
 			placeholderHint: HINT,
 		});
-		expect(command.after).toMatchObject({
+	});
+
+	it("writes the text with the marker off on Redo, as the server left it", async () => {
+		await applyAndRecord(written(), readBack());
+
+		expect(updateData(recordedBatch().redo)).toEqual({
 			description: "The system is safe",
+			isPlaceholder: false,
+			placeholderHint: null,
+		});
+	});
+
+	it("restores a marker the document switched off on Undo", async () => {
+		await applyAndRecord(docFor("CASE", plainGoal("")));
+
+		expect(updateData(recordedBatch().undo)).toMatchObject({
+			isPlaceholder: true,
+			placeholderHint: HINT,
+		});
+		expect(updateData(recordedBatch().redo)).toMatchObject({
 			isPlaceholder: false,
 		});
 	});
 
-	it("puts the marker, the hint and the empty text back on Undo", async () => {
-		await applyEditedDocument(written());
+	it("records nothing and says so when the case cannot be read back", async () => {
+		unreadableAfterBatch = true;
+		await applyEditedDocument(written(), readBack());
+		await waitFor(
+			() => {
+				expect(
+					vi
+						.mocked(toast)
+						.mock.calls.some(([opts]) =>
+							opts.title?.includes("cannot be undone")
+						)
+				).toBe(true);
+			},
+			{ timeout: SLOW_WAIT_MS }
+		);
 
-		const body = await replayBody(applyUndo, recordedCommand());
-
-		expect(body).toMatchObject({
-			description: "",
-			isPlaceholder: true,
-			placeholderHint: HINT,
-		});
-	});
-
-	it("does not send the marker back on Redo", async () => {
-		await applyEditedDocument(written());
-
-		const body = await replayBody(applyRedo, recordedCommand());
-
-		expect(body).toMatchObject({ description: "The system is safe" });
-		expect(body.isPlaceholder).not.toBe(true);
-	});
-
-	it("records the marker switched off in the document as the state after, and restores it on Undo", async () => {
-		await applyEditedDocument(docFor("CASE", plainGoal("")));
-
-		const command = recordedCommand();
-		const undo = await replayBody(applyUndo, command);
-
-		expect(command.before).toMatchObject({ isPlaceholder: true });
-		expect(command.after?.isPlaceholder).not.toBe(true);
-		expect(undo).toMatchObject({ isPlaceholder: true, placeholderHint: HINT });
+		expect(useHistoryStore.getState().undoStack).toHaveLength(0);
 	});
 });
 
 describe("the JSON editor's history for text written to a placeholder goal in a pattern", () => {
-	it("keeps the marker on in the state after, and on Redo", async () => {
+	it("leaves the marker on, so neither Undo nor Redo touches it", async () => {
 		served = docFor("PATTERN", placeholderGoal());
 		showCase("PATTERN");
-		await applyEditedDocument(
-			docFor("PATTERN", placeholderGoal("An example goal"))
-		);
+		await applyAndRecord(docFor("PATTERN", placeholderGoal("An example goal")));
 
-		const command = recordedCommand();
-		const redo = await replayBody(applyRedo, command);
-
-		expect(command.before).toMatchObject({
-			isPlaceholder: true,
-			description: "",
-		});
-		expect(command.after).toMatchObject({
-			isPlaceholder: true,
+		expect(updateData(recordedBatch().undo)).toEqual({ description: "" });
+		expect(updateData(recordedBatch().redo)).toEqual({
 			description: "An example goal",
 		});
-		expect(redo).toMatchObject({ isPlaceholder: true });
 	});
 });
 
 describe("the JSON editor's history for marking an element that has text", () => {
-	it("records the marker as off before and on after, so Undo switches it off and Redo switches it on", async () => {
+	it("switches the marker off on Undo and on again on Redo", async () => {
 		served = docFor("CASE", plainGoal("The system is safe", [claim()]));
 		showCase("CASE");
-		await applyEditedDocument(
+		await applyAndRecord(
 			docFor(
 				"CASE",
 				plainGoal("The system is safe", [
@@ -306,17 +341,10 @@ describe("the JSON editor's history for marking an element that has text", () =>
 			)
 		);
 
-		const command = recordedCommand(CLAIM_ID);
-		const undo = await replayBody(applyUndo, command);
-		const redo = await replayBody(applyRedo, command);
-
-		expect(command.before?.isPlaceholder).not.toBe(true);
-		expect(command.after).toMatchObject({
-			isPlaceholder: true,
-			placeholderHint: "Check this against the audit",
+		expect(updateData(recordedBatch().undo, CLAIM_ID)).toMatchObject({
+			isPlaceholder: false,
 		});
-		expect(undo.isPlaceholder).not.toBe(true);
-		expect(redo).toMatchObject({
+		expect(updateData(recordedBatch().redo, CLAIM_ID)).toMatchObject({
 			isPlaceholder: true,
 			placeholderHint: "Check this against the audit",
 		});

@@ -1,8 +1,9 @@
 import { inflateSync } from "node:zlib";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { parse as parseYaml } from "yaml";
 import type { PlainCase, PlainTreeNode } from "@/lib/case/defined-terms";
+import { setUpPdfBuffers } from "@/src/__tests__/utils/export-pdf-kit";
 import {
 	exportMarkdown,
 	inlineLinkCount,
@@ -156,6 +157,7 @@ async function wordText(document: RenderedDocument): Promise<string> {
 }
 
 async function pdfText(document: RenderedDocument): Promise<string> {
+	onTestFinished(setUpPdfBuffers());
 	const result = await new PDFExporter().export(document, { caseName: "Case" });
 	if (!(result.success && "blob" in result)) {
 		throw new Error("the PDF export did not return a file");

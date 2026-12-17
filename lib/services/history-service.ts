@@ -1,6 +1,7 @@
 "use client";
 
 import { parseContextEntries } from "@/lib/case/defined-terms";
+import type { ElementChange } from "@/lib/case/tree-diff";
 import useHistoryStore from "@/store/history-store";
 import type {
 	ElementSnapshot,
@@ -9,14 +10,71 @@ import type {
 } from "@/types/history";
 
 /**
+ * Thrown when the server answers an undo or redo request with a failure. The
+ * message is the server's own; the status tells a refusal (4xx), after which
+ * the step cannot be applied as recorded, from a failure on the server's side
+ * (5xx), which may pass.
+ */
+export class HistoryRequestError extends Error {
+	readonly status: number;
+
+	constructor(message: string, status: number) {
+		super(message);
+		this.status = status;
+	}
+}
+
+/** The reason a failed answer gives, in the server's words when it gives any. */
+async function reasonOf(response: Response): Promise<string> {
+	try {
+		const body: unknown = await response.json();
+		if (body && typeof body === "object" && "error" in body) {
+			const { error } = body;
+			if (typeof error === "string" && error) {
+				return error;
+			}
+		}
+	} catch {
+		// An answer without a readable body falls back to its status.
+	}
+	return `The server answered ${response.status}`;
+}
+
+/** Sends one request of an undo or redo, throwing the server's message when it is refused. */
+async function send(url: string, init?: RequestInit): Promise<void> {
+	const response = await fetch(url, init);
+	if (!response.ok) {
+		throw new HistoryRequestError(await reasonOf(response), response.status);
+	}
+}
+
+/** Sends a batch command's changes to the case's batch route. */
+async function sendBatch(
+	batch: NonNullable<HistoryCommand["batch"]>,
+	changes: ElementChange[]
+): Promise<void> {
+	await send(`/api/cases/${batch.caseId}/batch`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ changes }),
+	});
+}
+
+/**
  * Applies an undo operation for a single command.
  * Reverses the effect of the original operation.
  */
 export async function applyUndo(command: HistoryCommand): Promise<void> {
 	switch (command.type) {
+		case "batch":
+			if (command.batch) {
+				await sendBatch(command.batch, command.batch.undo);
+			}
+			break;
+
 		case "create":
 			// Undo create = soft-delete the created element
-			await fetch(`/api/elements/${command.elementId}`, {
+			await send(`/api/elements/${command.elementId}`, {
 				method: "DELETE",
 			});
 			break;
@@ -24,7 +82,7 @@ export async function applyUndo(command: HistoryCommand): Promise<void> {
 		case "update":
 			// Undo update = restore previous state
 			if (command.before) {
-				await fetch(`/api/elements/${command.elementId}`, {
+				await send(`/api/elements/${command.elementId}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
@@ -45,7 +103,7 @@ export async function applyUndo(command: HistoryCommand): Promise<void> {
 
 		case "delete":
 			// Undo delete = restore the soft-deleted element
-			await fetch(`/api/elements/${command.elementId}/restore`, {
+			await send(`/api/elements/${command.elementId}/restore`, {
 				method: "POST",
 			});
 			break;
@@ -53,7 +111,7 @@ export async function applyUndo(command: HistoryCommand): Promise<void> {
 		case "move":
 			// Undo move = move back to original parent
 			if (command.before?.parentId) {
-				await fetch(`/api/elements/${command.elementId}/move`, {
+				await send(`/api/elements/${command.elementId}/move`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ parentId: command.before.parentId }),
@@ -64,7 +122,7 @@ export async function applyUndo(command: HistoryCommand): Promise<void> {
 		case "detach":
 			// Undo detach = reattach to original parent
 			if (command.before?.parentId) {
-				await fetch(`/api/elements/${command.elementId}/attach`, {
+				await send(`/api/elements/${command.elementId}/attach`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ parentId: command.before.parentId }),
@@ -74,7 +132,7 @@ export async function applyUndo(command: HistoryCommand): Promise<void> {
 
 		case "attach":
 			// Undo attach = detach from parent
-			await fetch(
+			await send(
 				`/api/elements/${command.elementId}/detach?element_type=${command.elementType}`,
 				{ method: "POST" }
 			);
@@ -91,9 +149,15 @@ export async function applyUndo(command: HistoryCommand): Promise<void> {
  */
 export async function applyRedo(command: HistoryCommand): Promise<void> {
 	switch (command.type) {
+		case "batch":
+			if (command.batch) {
+				await sendBatch(command.batch, command.batch.redo);
+			}
+			break;
+
 		case "create":
 			// Redo create = restore the soft-deleted element
-			await fetch(`/api/elements/${command.elementId}/restore`, {
+			await send(`/api/elements/${command.elementId}/restore`, {
 				method: "POST",
 			});
 			break;
@@ -101,7 +165,7 @@ export async function applyRedo(command: HistoryCommand): Promise<void> {
 		case "update":
 			// Redo update = apply new state
 			if (command.after) {
-				await fetch(`/api/elements/${command.elementId}`, {
+				await send(`/api/elements/${command.elementId}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
@@ -122,7 +186,7 @@ export async function applyRedo(command: HistoryCommand): Promise<void> {
 
 		case "delete":
 			// Redo delete = soft-delete again
-			await fetch(`/api/elements/${command.elementId}`, {
+			await send(`/api/elements/${command.elementId}`, {
 				method: "DELETE",
 			});
 			break;
@@ -130,7 +194,7 @@ export async function applyRedo(command: HistoryCommand): Promise<void> {
 		case "move":
 			// Redo move = move to new parent again
 			if (command.after?.parentId) {
-				await fetch(`/api/elements/${command.elementId}/move`, {
+				await send(`/api/elements/${command.elementId}/move`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ parentId: command.after.parentId }),
@@ -140,7 +204,7 @@ export async function applyRedo(command: HistoryCommand): Promise<void> {
 
 		case "detach":
 			// Redo detach = detach again
-			await fetch(
+			await send(
 				`/api/elements/${command.elementId}/detach?element_type=${command.elementType}`,
 				{ method: "POST" }
 			);
@@ -149,7 +213,7 @@ export async function applyRedo(command: HistoryCommand): Promise<void> {
 		case "attach":
 			// Redo attach = reattach to parent
 			if (command.after?.parentId) {
-				await fetch(`/api/elements/${command.elementId}/attach`, {
+				await send(`/api/elements/${command.elementId}/attach`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ parentId: command.after.parentId }),

@@ -1,490 +1,288 @@
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
-	renderWithoutProviders,
-	screen,
-	waitFor,
-} from "@/src/__tests__/utils/test-utils";
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
 	SelectGroup,
 	SelectItem,
 	SelectLabel,
-	SelectSeparator,
 	SelectTrigger,
 	SelectValue,
-} from "./select";
+} from "@/components/ui/select";
 
-// Regex constants for text matching
-const SELECT_TRIGGER_REGEX = /select trigger/i;
-const OPTION_ONE_REGEX = /option 1/i;
-const OPTION_TWO_REGEX = /option 2/i;
-const FRUITS_REGEX = /fruits/i;
-const VEGETABLES_REGEX = /vegetables/i;
-const APPLE_REGEX = /apple/i;
-const CARROT_REGEX = /carrot/i;
-const DISABLED_OPTION_REGEX = /option 2 \(disabled\)/i;
-const FIRST_OPTION_TWO_REGEX = /first option 2/i;
-const SECOND_OPTION_ONE_REGEX = /second option 1/i;
+type RootProps = Partial<React.ComponentProps<typeof Select>>;
+type TriggerProps = Partial<React.ComponentProps<typeof SelectTrigger>>;
 
-describe("Select", () => {
-	it("should render with default props", () => {
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toBeInTheDocument();
-		expect(trigger).toHaveAttribute("aria-expanded", "false");
-		expect(trigger).toHaveTextContent("Select an option");
-	});
-
-	it("should open dropdown when clicked", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-
-		expect(trigger).toHaveAttribute("aria-expanded", "true");
-		expect(
-			screen.getByRole("option", { name: OPTION_ONE_REGEX })
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("option", { name: OPTION_TWO_REGEX })
-		).toBeInTheDocument();
-	});
-
-	it("should handle option selection", async () => {
-		const user = userEvent.setup();
-		const handleValueChange = vi.fn();
-
-		renderWithoutProviders(
-			<Select onValueChange={handleValueChange}>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-					<SelectItem value="option3">Option 3</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-
-		const option2 = screen.getByRole("option", { name: OPTION_TWO_REGEX });
-		await user.click(option2);
-
-		expect(handleValueChange).toHaveBeenCalledWith("option2");
-		// The trigger shows the selected item's rendered label ("Option 2"),
-		// not its raw `value` ("option2") — matching real Radix `SelectValue`,
-		// which are allowed to differ (see the sector select's stable-ID vs
-		// display-name split).
-		expect(trigger).toHaveTextContent(OPTION_TWO_REGEX);
-		expect(trigger).toHaveAttribute("aria-expanded", "false");
-	});
-
-	it("should handle keyboard navigation", async () => {
-		const user = userEvent.setup();
-		const handleValueChange = vi.fn();
-
-		renderWithoutProviders(
-			<Select onValueChange={handleValueChange}>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-					<SelectItem value="option3">Option 3</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-
-		// Open with click
-		await user.click(trigger);
-		expect(trigger).toHaveAttribute("aria-expanded", "true");
-
-		// Select an option by clicking
-		const option3 = screen.getByRole("option", { name: /option 3/i });
-		await user.click(option3);
-
-		expect(handleValueChange).toHaveBeenCalledWith("option3");
-		// See the label-vs-value note in "should handle option selection".
-		expect(trigger).toHaveTextContent(/option 3/i);
-	});
-
-	it("should handle disabled state", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<Select disabled>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toBeInTheDocument();
-
-		// A disabled select renders its trigger closed
-		expect(trigger).toHaveAttribute("aria-expanded", "false");
-	});
-
-	it("should display placeholder when no value is selected", () => {
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Choose a fruit" />
-				</SelectTrigger>
-				<SelectContent>
+function SelectUnderTest({
+	rootProps,
+	triggerProps,
+}: {
+	rootProps?: RootProps;
+	triggerProps?: TriggerProps;
+}) {
+	return (
+		<Select {...rootProps}>
+			<SelectTrigger id="fruit" {...triggerProps}>
+				<SelectValue placeholder="Pick a fruit" />
+			</SelectTrigger>
+			<SelectContent>
+				<SelectGroup>
+					<SelectLabel>Fruit</SelectLabel>
 					<SelectItem value="apple">Apple</SelectItem>
 					<SelectItem value="banana">Banana</SelectItem>
-				</SelectContent>
-			</Select>
-		);
+					<SelectItem disabled value="cherry">
+						Cherry
+					</SelectItem>
+					<SelectItem value="date">Date</SelectItem>
+				</SelectGroup>
+			</SelectContent>
+		</Select>
+	);
+}
 
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveTextContent("Choose a fruit");
+function renderSelect(rootProps?: RootProps, triggerProps?: TriggerProps) {
+	return render(
+		<>
+			<Label htmlFor="fruit">Favourite</Label>
+			<SelectUnderTest rootProps={rootProps} triggerProps={triggerProps} />
+			<p id="hint">Choose one</p>
+		</>
+	);
+}
+
+const trigger = () => screen.getByRole("combobox", { name: "Favourite" });
+const option = (name: string) => screen.getByRole("option", { name });
+
+async function openList(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(trigger());
+	return screen.findByRole("listbox");
+}
+
+describe("Select", () => {
+	it("is a combobox named by its label, closed at first", () => {
+		renderSelect();
+
+		expect(trigger()).toHaveAttribute("aria-expanded", "false");
+		expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 	});
 
-	it("should handle controlled value", () => {
-		const { rerender } = renderWithoutProviders(
-			<Select value="option1">
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
+	it("is named by its aria-label when it has one", () => {
+		render(<SelectUnderTest triggerProps={{ "aria-label": "Fruit choice" }} />);
 
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveTextContent("Option 1");
+		expect(screen.getByRole("combobox", { name: "Fruit choice" })).toBeInTheDocument();
+	});
+
+	it.each([
+		["undefined", undefined],
+		["an empty string", ""],
+	])("shows the placeholder with %s as the value", (_label, value) => {
+		renderSelect({ value });
+
+		expect(trigger()).toHaveTextContent("Pick a fruit");
+	});
+
+	it("shows the matching item's text and follows a controlled value", () => {
+		const { rerender } = renderSelect({ value: "banana" });
+		expect(trigger()).toHaveTextContent("Banana");
 
 		rerender(
-			<Select value="option2">
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
+			<>
+				<Label htmlFor="fruit">Favourite</Label>
+				<SelectUnderTest rootProps={{ value: "date" }} />
+			</>
 		);
 
-		expect(trigger).toHaveTextContent("Option 2");
+		expect(trigger()).toHaveTextContent("Date");
 	});
 
-	it("should handle defaultValue", () => {
-		renderWithoutProviders(
-			<Select defaultValue="option2">
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-					<SelectItem value="option3">Option 3</SelectItem>
-				</SelectContent>
-			</Select>
-		);
+	it("shows the default value's text", () => {
+		renderSelect({ defaultValue: "apple" });
 
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveTextContent("Option 2");
+		expect(trigger()).toHaveTextContent("Apple");
 	});
 
-	it("should render with groups and labels", async () => {
+	it("opens on click and reports it, listing options with the current one selected", async () => {
 		const user = userEvent.setup();
+		const onOpenChange = vi.fn();
+		renderSelect({ value: "banana", onOpenChange });
 
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Select a food" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectGroup>
-						<SelectLabel>Fruits</SelectLabel>
-						<SelectItem value="apple">Apple</SelectItem>
-						<SelectItem value="banana">Banana</SelectItem>
-					</SelectGroup>
-					<SelectSeparator />
-					<SelectGroup>
-						<SelectLabel>Vegetables</SelectLabel>
-						<SelectItem value="carrot">Carrot</SelectItem>
-						<SelectItem value="potato">Potato</SelectItem>
-					</SelectGroup>
-				</SelectContent>
-			</Select>
-		);
+		const opener = trigger();
+		await openList(user);
 
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-
-		expect(screen.getByText(FRUITS_REGEX)).toBeInTheDocument();
-		expect(screen.getByText(VEGETABLES_REGEX)).toBeInTheDocument();
-		expect(
-			screen.getByRole("option", { name: APPLE_REGEX })
-		).toBeInTheDocument();
-		expect(
-			screen.getByRole("option", { name: CARROT_REGEX })
-		).toBeInTheDocument();
+		expect(onOpenChange).toHaveBeenCalledWith(true);
+		expect(opener).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getAllByRole("option")).toHaveLength(4);
+		expect(option("Banana")).toHaveAttribute("aria-selected", "true");
+		expect(option("Apple")).toHaveAttribute("aria-selected", "false");
 	});
 
-	it("should handle disabled items", async () => {
+	it.each(["{Enter}", " ", "{ArrowDown}", "{ArrowUp}"])(
+		"opens with %j on the focused trigger",
+		async (key) => {
+			const user = userEvent.setup();
+			const onOpenChange = vi.fn();
+			renderSelect({ onOpenChange });
+
+			trigger().focus();
+			await user.keyboard(key);
+
+			expect(await screen.findByRole("listbox")).toBeInTheDocument();
+			expect(onOpenChange).toHaveBeenCalledWith(true);
+		}
+	);
+
+	it("chooses an option by click: reports the value, closes, shows it and refocuses the trigger", async () => {
 		const user = userEvent.setup();
-		const handleValueChange = vi.fn();
+		const onValueChange = vi.fn();
+		renderSelect({ onValueChange });
 
-		renderWithoutProviders(
-			<Select onValueChange={handleValueChange}>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem disabled value="option2">
-						Option 2 (Disabled)
-					</SelectItem>
-					<SelectItem value="option3">Option 3</SelectItem>
-				</SelectContent>
-			</Select>
+		await openList(user);
+		await user.click(option("Banana"));
+
+		expect(onValueChange).toHaveBeenCalledExactlyOnceWith("banana");
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox")).not.toBeInTheDocument()
 		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-
-		const disabledOption = screen.getByRole("option", {
-			name: DISABLED_OPTION_REGEX,
-		});
-		expect(disabledOption).toHaveAttribute("aria-disabled", "true");
-		expect(disabledOption).toHaveClass(
-			"data-disabled:pointer-events-none",
-			"data-disabled:opacity-50"
-		);
-
-		await user.click(disabledOption);
-		expect(handleValueChange).not.toHaveBeenCalled();
-		expect(trigger).toHaveAttribute("aria-expanded", "true"); // Should still be open
+		expect(trigger()).toHaveTextContent("Banana");
+		expect(trigger()).toHaveFocus();
 	});
 
-	it("should accept custom className on trigger", () => {
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger className="custom-trigger-class">
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveClass("custom-trigger-class");
-	});
-
-	it("should accept custom className on content", async () => {
+	it("chooses the focused option with Enter", async () => {
 		const user = userEvent.setup();
+		const onValueChange = vi.fn();
+		renderSelect({ onValueChange });
 
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent className="custom-content-class">
-					<SelectItem value="option1">Option 1</SelectItem>
-				</SelectContent>
-			</Select>
+		trigger().focus();
+		await user.keyboard("{ArrowDown}");
+		await screen.findByRole("listbox");
+		await user.keyboard("{ArrowDown}{Enter}");
+
+		expect(onValueChange).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox")).not.toBeInTheDocument()
 		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-
-		// Find the content container by its role
-		const listbox = screen.getByRole("listbox");
-		expect(listbox).toHaveClass("custom-content-class");
+		expect(trigger()).toHaveFocus();
 	});
 
-	it("should have correct accessibility attributes", () => {
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger aria-label="Select trigger">
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox", {
-			name: SELECT_TRIGGER_REGEX,
-		});
-		expect(trigger).toHaveAttribute("aria-label", "Select trigger");
-		expect(trigger).toHaveAttribute("aria-expanded", "false");
-	});
-
-	it("should show selected item with check mark", async () => {
+	it("moves between options with the arrow keys and typed letters", async () => {
 		const user = userEvent.setup();
+		renderSelect({ value: "apple" });
 
-		renderWithoutProviders(
-			<Select defaultValue="option2">
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-					<SelectItem value="option3">Option 3</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		await user.click(trigger);
-
-		const selectedOption = screen.getByRole("option", {
-			name: OPTION_TWO_REGEX,
-		});
-		expect(selectedOption).toHaveAttribute("aria-selected", "true");
-
-		// Check that the check icon SVG is visible for the selected item
-		// Look for the svg element within the selected option
-		const svgElements = selectedOption.querySelectorAll("svg");
-		expect(svgElements.length).toBeGreaterThan(0);
-		expect(svgElements[0]).toHaveClass("lucide", "lucide-check");
+		await openList(user);
+		await waitFor(() => expect(option("Apple")).toHaveFocus());
+		await user.keyboard("{ArrowDown}");
+		expect(option("Banana")).toHaveFocus();
+		await user.keyboard("{ArrowUp}");
+		expect(option("Apple")).toHaveFocus();
+		await user.keyboard("d");
+		expect(option("Date")).toHaveFocus();
 	});
 
-	it("should handle required attribute", () => {
-		renderWithoutProviders(
-			<Select required>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-					<SelectItem value="option2">Option 2</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toBeInTheDocument();
-	});
-
-	it("should maintain proper styling classes on trigger", () => {
-		renderWithoutProviders(
-			<Select>
-				<SelectTrigger>
-					<SelectValue placeholder="Select an option" />
-				</SelectTrigger>
-				<SelectContent>
-					<SelectItem value="option1">Option 1</SelectItem>
-				</SelectContent>
-			</Select>
-		);
-
-		const trigger = screen.getByRole("combobox");
-		expect(trigger).toHaveClass(
-			"flex",
-			"h-10",
-			"w-full",
-			"items-center",
-			"justify-between",
-			"rounded-md",
-			"border",
-			"border-input",
-			"bg-background",
-			"px-3",
-			"py-2",
-			"text-sm",
-			"ring-offset-background",
-			"placeholder:text-muted-foreground",
-			"focus:outline-hidden",
-			"focus:ring-2",
-			"focus:ring-ring",
-			"focus:ring-offset-2"
-		);
-	});
-
-	it("should handle multiple selects on the same page", async () => {
+	it("closes on Escape without changing the value and refocuses the trigger", async () => {
 		const user = userEvent.setup();
-		const handleValueChange1 = vi.fn();
-		const handleValueChange2 = vi.fn();
+		const onValueChange = vi.fn();
+		renderSelect({ value: "apple", onValueChange });
 
-		renderWithoutProviders(
-			<div>
-				<Select onValueChange={handleValueChange1}>
-					<SelectTrigger>
-						<SelectValue placeholder="Select first" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="first1">First Option 1</SelectItem>
-						<SelectItem value="first2">First Option 2</SelectItem>
-					</SelectContent>
-				</Select>
-				<Select onValueChange={handleValueChange2}>
-					<SelectTrigger>
-						<SelectValue placeholder="Select second" />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="second1">Second Option 1</SelectItem>
-						<SelectItem value="second2">Second Option 2</SelectItem>
-					</SelectContent>
-				</Select>
-			</div>
+		await openList(user);
+		await user.keyboard("{Escape}");
+
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox")).not.toBeInTheDocument()
 		);
+		expect(onValueChange).not.toHaveBeenCalled();
+		expect(trigger()).toHaveTextContent("Apple");
+		expect(trigger()).toHaveFocus();
+	});
 
-		const triggers = screen.getAllByRole("combobox");
-		expect(triggers).toHaveLength(2);
+	it("closes on a press outside without changing the value", async () => {
+		const user = userEvent.setup({ pointerEventsCheck: 0 });
+		const onValueChange = vi.fn();
+		renderSelect({ value: "apple", onValueChange });
 
-		// Test first select
-		await user.click(triggers[0]!);
-		await user.click(
-			screen.getByRole("option", { name: FIRST_OPTION_TWO_REGEX })
+		await openList(user);
+		await user.pointer({ keys: "[MouseLeft]", target: document.documentElement });
+
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox")).not.toBeInTheDocument()
 		);
-		expect(handleValueChange1).toHaveBeenCalledWith("first2");
-		expect(handleValueChange2).not.toHaveBeenCalled();
+		expect(onValueChange).not.toHaveBeenCalled();
+	});
 
-		// Test second select
-		await user.click(triggers[1]!);
-		await user.click(
-			screen.getByRole("option", { name: SECOND_OPTION_ONE_REGEX })
+	it("does not open when disabled", async () => {
+		const user = userEvent.setup();
+		renderSelect({ disabled: true });
+
+		await user.click(trigger());
+
+		expect(trigger()).toBeDisabled();
+		expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+	});
+
+	it("does not let a disabled item be chosen", async () => {
+		const user = userEvent.setup();
+		const onValueChange = vi.fn();
+		renderSelect({ onValueChange });
+
+		await openList(user);
+		await user.click(option("Cherry"));
+
+		expect(option("Cherry")).toHaveAttribute("aria-disabled", "true");
+		expect(onValueChange).not.toHaveBeenCalled();
+		expect(screen.getByRole("listbox")).toBeInTheDocument();
+	});
+
+	it("groups options under the label's text", async () => {
+		const user = userEvent.setup();
+		renderSelect();
+
+		await openList(user);
+
+		expect(screen.getByRole("group", { name: "Fruit" })).toContainElement(
+			option("Apple")
 		);
-		expect(handleValueChange2).toHaveBeenCalledWith("second1");
+	});
+
+	it("passes aria-describedby and aria-invalid to the combobox", () => {
+		renderSelect(undefined, { "aria-describedby": "hint", "aria-invalid": true });
+
+		expect(trigger()).toHaveAccessibleDescription("Choose one");
+		expect(trigger()).toBeInvalid();
+	});
+
+	it("closes only the list when Escape is pressed inside a dialog, leaving the dialog open", async () => {
+		const user = userEvent.setup();
+		render(<InDialog />);
+		const opener = screen.getByRole("combobox", { name: "Fruit choice" });
+
+		await user.click(opener);
+		await screen.findByRole("listbox");
+		await user.keyboard("{Escape}");
+
+		await waitFor(() =>
+			expect(screen.queryByRole("listbox")).not.toBeInTheDocument()
+		);
+		expect(screen.getByRole("dialog", { name: "Pick" })).toBeInTheDocument();
 	});
 });
+
+function InDialog() {
+	const [open, setOpen] = useState(true);
+	return (
+		<Dialog onOpenChange={setOpen} open={open}>
+			<DialogContent>
+				<DialogTitle>Pick</DialogTitle>
+				<DialogDescription>Pick a fruit.</DialogDescription>
+				<SelectUnderTest triggerProps={{ "aria-label": "Fruit choice" }} />
+			</DialogContent>
+		</Dialog>
+	);
+}

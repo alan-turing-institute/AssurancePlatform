@@ -1,123 +1,173 @@
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import {
-	renderWithoutProviders,
-	screen,
-} from "@/src/__tests__/utils/test-utils";
-import { DisabledButtonHint } from "./disabled-button-hint";
+import { DisabledButtonHint } from "@/components/ui/disabled-button-hint";
 
-const CLICK_ME_REGEX = /click me/i;
-const REASON = "Only an ACTIVE integration can issue a token";
+type Props = React.ComponentProps<typeof DisabledButtonHint>;
 
-describe("DisabledButtonHint", () => {
-	it("stays reachable by Tab when inert", async () => {
+function renderButton(props: Props = {}) {
+	return render(
+		<DisabledButtonHint {...props}>Delete</DisabledButtonHint>
+	);
+}
+
+const button = () => screen.getByRole("button", { name: "Delete" });
+
+describe("DisabledButtonHint when disabled", () => {
+	it("is still reached by Tab and can take focus", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(
-			<DisabledButtonHint disabled disabledReason={REASON}>
-				Click me
-			</DisabledButtonHint>
-		);
+		renderButton({ disabled: true });
 
 		await user.tab();
-		expect(screen.getByRole("button", { name: CLICK_ME_REGEX })).toHaveFocus();
+
+		expect(button()).toHaveFocus();
 	});
 
-	it("does not call the handler on a mouse click while inert", async () => {
-		const onClick = vi.fn();
-		const user = userEvent.setup();
-		renderWithoutProviders(
-			<DisabledButtonHint disabled onClick={onClick}>
-				Click me
-			</DisabledButtonHint>
-		);
+	it("reports aria-disabled without the native disabled state", () => {
+		renderButton({ disabled: true });
 
-		await user.click(screen.getByRole("button", { name: CLICK_ME_REGEX }));
+		expect(button()).toHaveAttribute("aria-disabled", "true");
+		expect(button()).not.toHaveAttribute("disabled");
+	});
+
+	it("ignores a pointer click", async () => {
+		const user = userEvent.setup();
+		const onClick = vi.fn();
+		renderButton({ disabled: true, onClick });
+
+		await user.click(button());
+
 		expect(onClick).not.toHaveBeenCalled();
 	});
 
-	it("does not call the handler on Enter while inert", async () => {
-		const onClick = vi.fn();
+	it("ignores Enter and Space", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(
-			<DisabledButtonHint disabled onClick={onClick}>
-				Click me
-			</DisabledButtonHint>
-		);
-
+		const onClick = vi.fn();
+		renderButton({ disabled: true, onClick });
 		await user.tab();
+
 		await user.keyboard("{Enter}");
-		expect(onClick).not.toHaveBeenCalled();
-	});
-
-	it("does not call the handler on Space while inert", async () => {
-		const onClick = vi.fn();
-		const user = userEvent.setup();
-		renderWithoutProviders(
-			<DisabledButtonHint disabled onClick={onClick}>
-				Click me
-			</DisabledButtonHint>
-		);
-
-		await user.tab();
 		await user.keyboard(" ");
+
 		expect(onClick).not.toHaveBeenCalled();
 	});
 
-	it("calls the handler when enabled", async () => {
-		const onClick = vi.fn();
+	it("does not submit its form", async () => {
 		const user = userEvent.setup();
-		renderWithoutProviders(
-			<DisabledButtonHint onClick={onClick}>Click me</DisabledButtonHint>
+		const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+		render(
+			<form onSubmit={onSubmit}>
+				<DisabledButtonHint disabled type="submit">
+					Delete
+				</DisabledButtonHint>
+			</form>
 		);
 
-		await user.click(screen.getByRole("button", { name: CLICK_ME_REGEX }));
-		expect(onClick).toHaveBeenCalledOnce();
+		await user.click(button());
+		await user.keyboard("{Enter}");
+
+		expect(onSubmit).not.toHaveBeenCalled();
 	});
 
-	it("exposes the disabled reason as the button's accessible description", () => {
-		renderWithoutProviders(
-			<DisabledButtonHint disabled disabledReason={REASON}>
-				Click me
-			</DisabledButtonHint>
-		);
+	it("describes itself with exactly the reason", () => {
+		renderButton({ disabled: true, disabledReason: "You do not own this." });
 
-		expect(
-			screen.getByRole("button", { name: CLICK_ME_REGEX })
-		).toHaveAccessibleDescription(REASON);
+		expect(button()).toHaveAccessibleDescription("You do not own this.");
 	});
 
-	it("renders no hint span when disabled with no reason given", () => {
-		renderWithoutProviders(
-			<DisabledButtonHint disabled>Click me</DisabledButtonHint>
-		);
+	it("keeps the reason out of its own name", () => {
+		renderButton({ disabled: true, disabledReason: "You do not own this." });
 
-		const button = screen.getByRole("button", { name: CLICK_ME_REGEX });
-		expect(button).not.toHaveAttribute("aria-describedby");
-		expect(button).toHaveAccessibleDescription("");
+		expect(button()).toHaveAccessibleName("Delete");
 	});
 
-	it("carries no aria-disabled attribute when enabled", () => {
-		renderWithoutProviders(
-			<DisabledButtonHint disabledReason={REASON}>
-				Click me
-			</DisabledButtonHint>
-		);
+	it("has no description and no hidden text without a reason", () => {
+		const { container } = renderButton({ disabled: true });
 
-		expect(
-			screen.getByRole("button", { name: CLICK_ME_REGEX })
-		).not.toHaveAttribute("aria-disabled");
+		expect(button()).not.toHaveAttribute("aria-describedby");
+		expect(button()).toHaveAccessibleDescription("");
+		expect(container.querySelectorAll("span")).toHaveLength(0);
 	});
 
-	it("carries the inert styling classes when disabled (button.tsx's aria-disabled: variant)", () => {
-		renderWithoutProviders(
-			<DisabledButtonHint disabled disabledReason={REASON}>
-				Click me
-			</DisabledButtonHint>
+	it("uses the id the caller gave for the reason link", () => {
+		renderButton({
+			disabled: true,
+			disabledReason: "Not allowed.",
+			id: "delete-it",
+		});
+
+		expect(button()).toHaveAttribute("id", "delete-it");
+		expect(button()).toHaveAccessibleDescription("Not allowed.");
+	});
+});
+
+describe("DisabledButtonHint when enabled", () => {
+	it("calls onClick once for a click", async () => {
+		const user = userEvent.setup();
+		const onClick = vi.fn();
+		renderButton({ onClick });
+
+		await user.click(button());
+
+		expect(onClick).toHaveBeenCalledTimes(1);
+	});
+
+	it("calls onClick once each for Enter and Space", async () => {
+		const user = userEvent.setup();
+		const onClick = vi.fn();
+		renderButton({ onClick });
+		await user.tab();
+
+		await user.keyboard("{Enter}");
+		expect(onClick).toHaveBeenCalledTimes(1);
+		await user.keyboard(" ");
+		expect(onClick).toHaveBeenCalledTimes(2);
+	});
+
+	it("carries no aria-disabled and ignores a reason", () => {
+		const { container } = renderButton({ disabledReason: "Not now." });
+
+		expect(button()).not.toHaveAttribute("aria-disabled");
+		expect(button()).toHaveAccessibleDescription("");
+		expect(screen.queryByText("Not now.")).not.toBeInTheDocument();
+		expect(container.querySelectorAll("span")).toHaveLength(0);
+	});
+
+	it("submits its form when it is a submit button", async () => {
+		const user = userEvent.setup();
+		const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+		render(
+			<form onSubmit={onSubmit}>
+				<DisabledButtonHint type="submit">Delete</DisabledButtonHint>
+			</form>
 		);
 
-		expect(screen.getByRole("button", { name: CLICK_ME_REGEX })).toHaveClass(
-			"aria-disabled:pointer-events-none",
-			"aria-disabled:opacity-50"
-		);
+		await user.click(button());
+
+		expect(onSubmit).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("DisabledButtonHint without an onClick handler", () => {
+	it("can be clicked without raising an error", async () => {
+		const user = userEvent.setup();
+		const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
+		window.addEventListener("error", onError);
+		renderButton();
+
+		await user.click(button());
+		window.removeEventListener("error", onError);
+
+		expect(onError).not.toHaveBeenCalled();
+	});
+});
+
+describe("DisabledButtonHint ref", () => {
+	it("reaches the button element", () => {
+		const ref = createRef<HTMLButtonElement>();
+		render(<DisabledButtonHint ref={ref}>Delete</DisabledButtonHint>);
+
+		expect(ref.current).toBe(button());
 	});
 });
