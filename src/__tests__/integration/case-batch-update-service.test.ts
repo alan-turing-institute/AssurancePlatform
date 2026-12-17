@@ -165,7 +165,7 @@ describe("applyBatchUpdate", () => {
 		const found = await prisma.assuranceElement.findUnique({
 			where: { id: element.id },
 		});
-		expect(found).toBeNull();
+		expect(found?.deletedAt).not.toBeNull();
 	});
 
 	it("handles a mixed batch of create, update, and delete in a single call", async () => {
@@ -239,7 +239,7 @@ describe("applyBatchUpdate", () => {
 		const deleted = await prisma.assuranceElement.findUnique({
 			where: { id: toDelete.id },
 		});
-		expect(deleted).toBeNull();
+		expect(deleted?.deletedAt).not.toBeNull();
 	});
 
 	it("returns a permission denied error when user has no EDIT access", async () => {
@@ -2137,7 +2137,7 @@ describe("applyBatchUpdate", () => {
 			// lookup for all 5 creates, not one findUnique per create.
 			const parentLookups = texts.filter((t) =>
 				t.startsWith(
-					'SELECT "public"."assurance_elements"."id" FROM "public"."assurance_elements" WHERE "public"."assurance_elements"."id" IN'
+					'SELECT "public"."assurance_elements"."id" FROM "public"."assurance_elements" WHERE ("public"."assurance_elements"."id" IN'
 				)
 			);
 			expect(parentLookups.length).toBe(1);
@@ -2977,7 +2977,7 @@ describe("applyBatchUpdate", () => {
 			expect(row?.level).toBe(1);
 			expect(
 				await prisma.assuranceElement.count({
-					where: { id: { in: [parent.id, staying.id] } },
+					where: { id: { in: [parent.id, staying.id] }, deletedAt: null },
 				})
 			).toBe(0);
 		});
@@ -3074,7 +3074,7 @@ describe("applyBatchUpdate", () => {
 			expect(kept.map((row) => row.parentId)).toEqual([goal.id, moved.id]);
 			expect(
 				await prisma.assuranceElement.count({
-					where: { id: { in: [grandparent.id, middle.id] } },
+					where: { id: { in: [grandparent.id, middle.id] }, deletedAt: null },
 				})
 			).toBe(0);
 		});
@@ -3121,10 +3121,10 @@ describe("applyBatchUpdate", () => {
 			});
 			expect(row?.parentId).toBe(claim.id);
 			expect(
-				await prisma.assuranceElement.findUnique({
-					where: { id: evidence.id },
+				await prisma.assuranceElement.count({
+					where: { id: evidence.id, deletedAt: null },
 				})
-			).toBeNull();
+			).toBe(0);
 		});
 	});
 

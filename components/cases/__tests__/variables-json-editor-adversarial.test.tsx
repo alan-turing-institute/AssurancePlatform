@@ -69,6 +69,8 @@ function docWith(
 }
 
 let served: Doc = docWith([PLAIN]);
+/** What the server holds once the batch has been applied. */
+let afterBatch: Doc | null = null;
 
 vi.mock("@/actions/export-case", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@/actions/export-case")>();
@@ -92,13 +94,17 @@ const fetchMock = vi.fn();
 
 beforeEach(() => {
 	fetchMock.mockReset();
-	fetchMock.mockImplementation(() =>
-		Promise.resolve({
+	afterBatch = null;
+	fetchMock.mockImplementation((url: unknown) => {
+		if (String(url).endsWith("/batch") && afterBatch) {
+			served = afterBatch;
+		}
+		return Promise.resolve({
 			ok: true,
 			json: () =>
 				Promise.resolve({ summary: { created: 0, updated: 1, deleted: 0 } }),
-		} as Response)
-	);
+		} as Response);
+	});
 	vi.stubGlobal("fetch", fetchMock);
 	useHistoryStore.setState({
 		caseId: null,
@@ -140,7 +146,8 @@ async function typeDocument(edited: Doc | string) {
 	return user;
 }
 
-async function applyDocument(edited: Doc): Promise<void> {
+async function applyDocument(edited: Doc, readBack = edited): Promise<void> {
+	afterBatch = readBack;
 	const user = await typeDocument(edited);
 	await waitFor(() => {
 		expect(screen.getByRole("button", { name: APPLY_PATTERN })).toBeEnabled();
@@ -159,26 +166,29 @@ function batchBody() {
 }
 
 function recordedCommand(): HistoryCommand {
-	const command = useHistoryStore.getState().undoStack.at(-1)?.commands[0];
-	if (!command) {
-		throw new Error("The JSON editor recorded nothing");
+	const entry = useHistoryStore.getState().undoStack.at(-1);
+	if (entry?.commands.length !== 1) {
+		throw new Error("The JSON editor did not record one command");
 	}
-	return command;
+	return entry.commands[0] as HistoryCommand;
 }
 
-async function replayBody(
+/** The context the replay writes to the root, from the batch it sends. */
+async function replayContext(
 	replay: (command: HistoryCommand) => Promise<void>,
 	command: HistoryCommand
-): Promise<Record<string, unknown>> {
+): Promise<unknown> {
 	fetchMock.mockClear();
 	await replay(command);
-	const call = fetchMock.mock.calls.find(
-		([url]) => url === `/api/elements/${command.elementId}`
+	const body = batchBody();
+	const update = body?.changes.find(
+		(change: { type: string; elementId?: string }) =>
+			change.type === "update" && change.elementId === ROOT_ID
 	);
-	if (!call) {
-		throw new Error("The replay sent no request for the element");
+	if (!update) {
+		throw new Error("The replay sent no update for the root");
 	}
-	return JSON.parse((call[1] as RequestInit).body as string);
+	return update.data.context;
 }
 
 describe("marking a name as a variable in the JSON editor", () => {
@@ -198,13 +208,11 @@ describe("marking a name as a variable in the JSON editor", () => {
 		await applyDocument(docWith([VARIABLE]));
 		const command = recordedCommand();
 
-		const undo = await replayBody(applyUndo, command);
-		const redo = await replayBody(applyRedo, command);
+		const undo = await replayContext(applyUndo, command);
+		const redo = await replayContext(applyRedo, command);
 
-		expect(command.before?.context).toEqual([PLAIN]);
-		expect(command.after?.context).toEqual([VARIABLE]);
-		expect(undo.context).toEqual([PLAIN]);
-		expect(redo.context).toEqual([VARIABLE]);
+		expect(undo).toEqual([PLAIN]);
+		expect(redo).toEqual([VARIABLE]);
 	});
 
 	it("sends nothing about the context when only the text is edited", async () => {
@@ -245,25 +253,26 @@ describe("marking a name as a variable in the JSON editor", () => {
 		await applyDocument(docWith([VARIABLE]));
 		const command = recordedCommand();
 
-		const undo = await replayBody(applyUndo, command);
+		const undo = await replayContext(applyUndo, command);
 
-		expect(batchBody()).toBeNull();
-		expect(undo.context).toEqual([UNSET]);
-		expect((undo.context as Entry[])[0]).not.toHaveProperty("value");
+		expect(undo).toEqual([UNSET]);
+		expect((undo as Entry[])[0]).not.toHaveProperty("value");
 	});
 
 	it("applies a flag of false as the flag taken off, and Undo puts it back", async () => {
 		served = docWith([VARIABLE]);
-		await applyDocument(docWith([{ ...PLAIN, variable: false }]));
+		await applyDocument(
+			docWith([{ ...PLAIN, variable: false }]),
+			docWith([PLAIN])
+		);
 		const command = recordedCommand();
 		const sent = batchBody().changes;
 
-		const undo = await replayBody(applyUndo, command);
+		const undo = await replayContext(applyUndo, command);
 
 		expect(sent).toHaveLength(1);
 		expect(JSON.stringify(sent)).not.toContain("true");
-		expect(command.after?.context).toEqual([PLAIN]);
-		expect(undo.context).toEqual([VARIABLE]);
+		expect(undo).toEqual([VARIABLE]);
 	});
 
 	it("applies the flag being taken off, and Undo puts it back", async () => {
@@ -271,10 +280,9 @@ describe("marking a name as a variable in the JSON editor", () => {
 		await applyDocument(docWith([PLAIN]));
 		const command = recordedCommand();
 
-		const undo = await replayBody(applyUndo, command);
+		const undo = await replayContext(applyUndo, command);
 
-		expect(undo.context).toEqual([VARIABLE]);
-		expect(command.after?.context).toEqual([PLAIN]);
+		expect(undo).toEqual([VARIABLE]);
 	});
 });
 

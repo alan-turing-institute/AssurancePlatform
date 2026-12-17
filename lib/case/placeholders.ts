@@ -5,6 +5,7 @@
  * history apply the same rules.
  */
 
+import { contextEqual } from "@/lib/case/context-equal";
 import {
 	type DefinedTerm,
 	parseContextEntries,
@@ -12,7 +13,6 @@ import {
 	termsInReach,
 	unsetVariablesMentioned,
 } from "@/lib/case/defined-terms";
-import { contextEqual } from "@/lib/case/tree-diff";
 import type { CaseKind, TreeNode } from "@/lib/schemas/case-export";
 import type { ContextEntry } from "@/lib/schemas/context-entry";
 

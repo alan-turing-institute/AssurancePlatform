@@ -349,14 +349,12 @@ describe("POST /api/cases/[id]/batch — failures inside the transaction", () =>
 		const goal = await createTestElement(testCase.id, owner.id, {
 			elementType: "GOAL",
 		});
-		const taken = await createTestElement(testCase.id, owner.id, {
-			elementType: "STRATEGY",
-			parentId: goal.id,
-		});
+		const freshId = randomUUID();
 		await mockAuth(owner.id, owner.username, owner.email);
 
 		// Passes every check made before the transaction, then fails inside it:
-		// the new element's id is one the case already uses.
+		// the database refuses a text with a null character. It is not a clash
+		// on the element's id, which has its own answer.
 		const logs = captureLogs();
 		let response: Response;
 		try {
@@ -364,13 +362,13 @@ describe("POST /api/cases/[id]/batch — failures inside the transaction", () =>
 				changes: [
 					{
 						type: "create",
-						elementId: taken.id,
+						elementId: freshId,
 						parentId: goal.id,
 						data: {
-							id: taken.id,
+							id: freshId,
 							type: "STRATEGY",
 							name: "S9",
-							description: "Reuses an id",
+							description: "Holds a null\u0000 character",
 							inSandbox: false,
 						},
 					},

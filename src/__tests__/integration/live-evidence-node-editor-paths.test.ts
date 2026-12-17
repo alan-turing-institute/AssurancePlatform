@@ -76,11 +76,12 @@ describe("what the JSON editor does to a live node", () => {
 		});
 	});
 
-	it("deleting the node clears the pointer, draws nothing, and lets a new node be added", async () => {
+	it("deleting the node keeps the pointer to the node in the bin, draws nothing, and lets a new node be added", async () => {
 		const { world, node } = await acceptedWorld();
 		await batch(world, [{ type: "delete", elementId: node.id }]);
 
-		expect(await pointerOf(world.claim.id)).toBeNull();
+		expect(await pointerOf(world.claim.id)).toBe(node.id);
+		expect((await element(node.id)).deletedAt).not.toBeNull();
 		expect(await listed(world)).toEqual([]);
 		const view = await readView(world.claim.id);
 		expect(view.body.criteria.state).toBe("accepted");
@@ -88,7 +89,9 @@ describe("what the JSON editor does to a live node", () => {
 
 		const again = await postNode(world.claim.id);
 		expect(again.status).toBe(200);
-		const evidence = await evidenceIn(world.kase.id);
+		const evidence = (await evidenceIn(world.kase.id)).filter(
+			(item) => item.deletedAt === null
+		);
 		expect(evidence).toHaveLength(1);
 		expect(evidence[0]?.id).not.toBe(node.id);
 		expect((await listed(world)).map((item) => item.id)).toEqual([
@@ -96,7 +99,7 @@ describe("what the JSON editor does to a live node", () => {
 		]);
 	});
 
-	it("deleting the claim takes the settings with it and leaves the node as plain evidence", async () => {
+	it("deleting the claim keeps the settings with the claim in the bin and leaves the node as plain evidence", async () => {
 		const { world, node } = await acceptedWorld();
 		await batch(world, [{ type: "delete", elementId: world.claim.id }]);
 
@@ -104,7 +107,7 @@ describe("what the JSON editor does to a live node", () => {
 			await prisma.pluginHealthCriteria.count({
 				where: { claimId: world.claim.id },
 			})
-		).toBe(0);
+		).toBe(1);
 		const stored = await element(node.id);
 		expect(stored.deletedAt).toBeNull();
 		expect(stored.description).toContain("Results from the");

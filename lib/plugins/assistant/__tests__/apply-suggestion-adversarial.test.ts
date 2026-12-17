@@ -483,6 +483,7 @@ describe("applySuggestion: a new element", () => {
 		const calls = serve({
 			[GET_P1]: () => json(serverElement({ id: "p1" })),
 			[POST_ELEMENTS]: () => json({ id: "new-1", name: "E1" }),
+			"DELETE /api/elements/new-1": () => json({}),
 		});
 
 		await applySuggestion(CASE_ID, addition("evidence"));
