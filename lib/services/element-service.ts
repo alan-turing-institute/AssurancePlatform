@@ -2355,7 +2355,7 @@ export async function updateElement(
  * blocks the deletion/detach either). Takes the Prisma client or an open
  * transaction so callers can run it atomically with the delete/detach itself.
  */
-async function nullifyDanglingCitations(
+export async function nullifyDanglingCitations(
 	tx: TxClient,
 	citedElementIds: string[]
 ): Promise<void> {

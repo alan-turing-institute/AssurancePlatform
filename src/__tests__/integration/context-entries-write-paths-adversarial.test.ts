@@ -739,7 +739,11 @@ describe("the JSON editor's batch, judged on the case as it will stand afterward
 		]);
 		expect(response.text).not.toContain('"error"');
 		expect(await storedContext(newId)).toEqual([named({ text: "re-created" })]);
-		expect(await storedContext(old.id)).toBeUndefined();
+		expect(
+			await prisma.assuranceElement.count({
+				where: { id: old.id, deletedAt: null },
+			})
+		).toBe(0);
 	});
 
 	it("lets a batch move an entry from one element to another", async () => {

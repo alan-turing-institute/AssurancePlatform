@@ -161,7 +161,7 @@ describe("deleting, in the JSON editor, an element that has others beneath it", 
 
 		expect(result).not.toHaveProperty("error");
 		const stored = await prisma.assuranceElement.findMany({
-			where: { id: { in: [target, ...beneath] } },
+			where: { id: { in: [target, ...beneath] }, deletedAt: null },
 		});
 		expect(stored).toEqual([]);
 	});

@@ -484,19 +484,6 @@
       }
     },
     {
-      "includes": ["components/cases/json-view-panel.tsx"],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": { "maxLines": 586, "skipBlankLines": true }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["lib/plugins/health/criteria-form.tsx"],
       "linter": {
         "rules": {
@@ -516,7 +503,7 @@
           "nursery": {
             "noExcessiveLinesPerFile": {
               "level": "error",
-              "options": { "maxLines": 556, "skipBlankLines": true }
+              "options": { "maxLines": 539, "skipBlankLines": true }
             }
           }
         }

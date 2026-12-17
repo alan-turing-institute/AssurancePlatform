@@ -3,6 +3,7 @@ import type { CaseExportNested, TreeNode } from "@/lib/schemas/case-export";
 import { CaseExportNestedSchema } from "@/lib/schemas/case-export";
 import type { ContextEntry } from "@/lib/schemas/context-entry";
 import { NamedContextEntrySchema } from "@/lib/schemas/context-entry";
+import { contextEqual } from "../context-equal";
 import {
 	type DefinedTerm,
 	parseContextEntries,
@@ -17,7 +18,7 @@ import {
 	fillInCountMessage,
 	unsetVariableCountMessage,
 } from "../placeholders";
-import { computeTreeDiff, contextEqual } from "../tree-diff";
+import { computeTreeDiff } from "../tree-diff";
 
 /**
  * Variables as every plain-text reader sees them: the value in place of the
