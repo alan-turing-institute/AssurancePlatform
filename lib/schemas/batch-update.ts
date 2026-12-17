@@ -83,7 +83,7 @@ export const batchUpdateRequestSchema = z.strictObject({
 						moduleEmbedType: z.string().optional(),
 						modulePublicSummary: z.string().nullable().optional(),
 						isDefeater: z.boolean().optional(),
-						defeatsElementId: z.string().optional(),
+						defeatsElementId: z.string().nullable().optional(),
 						isPlaceholder: z.boolean().optional(),
 						placeholderHint: placeholderHintInputSchema,
 						...ignoredPatternMarkers,

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { setUpPdfBuffers } from "@/src/__tests__/utils/export-pdf-kit";
 import { PDFExporter } from "../exporters/pdf-exporter";
 import type { RenderedDocument, RenderedSection } from "../types";
 
@@ -59,6 +60,8 @@ function createSampleSection(): RenderedSection {
 
 describe("PDFExporter", () => {
 	const exporter = new PDFExporter();
+
+	beforeAll(setUpPdfBuffers);
 
 	describe("exporter properties", () => {
 		it("should have correct format", () => {

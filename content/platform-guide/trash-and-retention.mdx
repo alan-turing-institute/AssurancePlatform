@@ -29,7 +29,11 @@ An archived public copy survives this permanent deletion, along with its own ima
 The Trash page has an "Archived on Discover" section, shown only when you have an archived copy.
 It lists each copy's title and archive date, with a **Remove from Discover** button that permanently removes it, including after its case has been permanently deleted.
 
-Case Trash concerns whole cases. The schema also records deletion markers for individual elements, which are handled by editor and element services. Do not assume the case Trash page is an element history or undo log. The broader inactive-account retention sweep is a separate job and policy from the 30-day case Trash rule.
+Case Trash concerns whole cases. The schema also records deletion markers for individual elements, which are handled by editor and element services.
+Deleting an element in the diagram, or removing it in the JSON editor, marks the element and everything beneath it as deleted rather than removing the rows.
+Its comments and other attached data stay with it.
+Undo in the JSON editor brings it back by clearing those marks and writing the earlier content again.
+Do not assume the case Trash page is an element history or undo log. The broader inactive-account retention sweep is a separate job and policy from the 30-day case Trash rule.
 
 ## Limits and code location
 

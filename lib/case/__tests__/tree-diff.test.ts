@@ -4,9 +4,9 @@ import {
 	buildTreeFromElements,
 	type ElementWithLinks,
 } from "@/lib/transforms/build-tree";
+import { contextEqual } from "../context-equal";
 import {
 	computeTreeDiff,
-	contextEqual,
 	type ElementChange,
 	validateTreeStructure,
 } from "../tree-diff";

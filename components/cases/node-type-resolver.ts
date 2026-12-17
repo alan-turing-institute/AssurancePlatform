@@ -14,6 +14,7 @@ import GoalNode from "./goal-node";
 import ModuleNode from "./module-node";
 import PropertyNode from "./property-node";
 import StrategyNode from "./strategy-node";
+import { withOverlayEscapeGuard } from "./with-overlay-escape-guard";
 
 /**
  * The full React Flow `nodeTypes` map, for `<ReactFlow nodeTypes={...}>`.
@@ -22,10 +23,10 @@ import StrategyNode from "./strategy-node";
  * read from the one shared lookup and can't drift apart.
  */
 export const nodeTypes: Record<string, ComponentType<NodeProps>> = {
-	goal: GoalNode,
-	strategy: StrategyNode,
-	property: PropertyNode,
-	evidence: EvidenceNode,
-	awayGoal: AwayGoalNode,
-	module: ModuleNode,
+	goal: withOverlayEscapeGuard(GoalNode),
+	strategy: withOverlayEscapeGuard(StrategyNode),
+	property: withOverlayEscapeGuard(PropertyNode),
+	evidence: withOverlayEscapeGuard(EvidenceNode),
+	awayGoal: withOverlayEscapeGuard(AwayGoalNode),
+	module: withOverlayEscapeGuard(ModuleNode),
 };

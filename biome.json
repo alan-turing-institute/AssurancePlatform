@@ -31,6 +31,7 @@
       "!types/*.d.ts",
       "!app/api/cases/*/permissions",
       "!components/ui",
+      "!components/ui-next",
       "!components/ai-elements",
       "!lib/plugins/assistant/linter/ruleset-data.ts",
       "!lib/plugins/assistant/linter/judgement-prompt.ts",
@@ -92,6 +93,33 @@
   },
   "extends": ["ultracite/core", "ultracite/react", "ultracite/next"],
   "overrides": [
+    {
+      "includes": ["**", "!components/tea-ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "warn",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@radix-ui/react-*",
+                      "@radix-ui/react-*/**",
+                      "!@radix-ui/react-icons",
+                      "!@radix-ui/react-icons/**",
+                      "@base-ui/react",
+                      "@base-ui/react/**"
+                    ],
+                    "message": "Use a shared component from components/ui, components/ui-next or components/tea-ui."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "includes": ["**/*.test.ts", "**/*.test.tsx", "**/__tests__/**"],
       "linter": {
@@ -215,7 +243,7 @@
           "nursery": {
             "noExcessiveLinesPerFile": {
               "level": "error",
-              "options": { "maxLines": 1584, "skipBlankLines": true }
+              "options": { "maxLines": 1554, "skipBlankLines": true }
             }
           }
         }
@@ -484,19 +512,6 @@
       }
     },
     {
-      "includes": ["components/cases/json-view-panel.tsx"],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": { "maxLines": 586, "skipBlankLines": true }
-            }
-          }
-        }
-      }
-    },
-    {
       "includes": ["lib/plugins/health/criteria-form.tsx"],
       "linter": {
         "rules": {
@@ -516,7 +531,7 @@
           "nursery": {
             "noExcessiveLinesPerFile": {
               "level": "error",
-              "options": { "maxLines": 556, "skipBlankLines": true }
+              "options": { "maxLines": 539, "skipBlankLines": true }
             }
           }
         }
@@ -556,19 +571,6 @@
             "noExcessiveLinesPerFile": {
               "level": "error",
               "options": { "maxLines": 524, "skipBlankLines": true }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["app/globals.css"],
-      "linter": {
-        "rules": {
-          "nursery": {
-            "noExcessiveLinesPerFile": {
-              "level": "error",
-              "options": { "maxLines": 522, "skipBlankLines": true }
             }
           }
         }

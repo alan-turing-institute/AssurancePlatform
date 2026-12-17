@@ -56,7 +56,7 @@ describe("ChallengesEdge — selected-node highlight", () => {
 		expect(path?.style.strokeWidth).toBe("4");
 		expect(path?.style.strokeDasharray).toBe("8 4");
 		// The moving dash is CSS (`.case-edge__path--highlighted` in
-		// app/globals.css), not inline `style.animation` — an inline style
+		// app/styles/canvas.css), not inline `style.animation` — an inline style
 		// always beats an external rule of equal specificity, which would
 		// stop `prefers-reduced-motion` from ever suppressing it.
 		expect(path?.classList.contains("case-edge__path--highlighted")).toBe(true);

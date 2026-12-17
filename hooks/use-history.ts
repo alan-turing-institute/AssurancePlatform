@@ -2,12 +2,49 @@
 
 import { useCallback } from "react";
 import { logger } from "@/lib/logger";
-import { applyRedo, applyUndo } from "@/lib/services/history-service";
+import {
+	applyRedo,
+	applyUndo,
+	HistoryRequestError,
+} from "@/lib/services/history-service";
 import { toastError, toastSuccess } from "@/lib/toast";
 import useHistoryStore from "@/store/history-store";
 import useStore from "@/store/store";
+import type { HistoryEntry } from "@/types/history";
 
 const log = logger.child({ component: "use-history" });
+
+/** Refusals that may pass on another try: not signed in, timed out, rate limited. */
+const KEPT_STATUSES: ReadonlySet<number> = new Set([401, 408, 429]);
+
+/** What the person is told when a step stays on its list. */
+function keptMessage(action: "Undo" | "Redo", status: number | undefined) {
+	const cause =
+		status === 401
+			? "you need to sign in again"
+			: "the connection or the server failed";
+	const retry =
+		status === 401
+			? "so you can try again after signing in"
+			: "so you can try again";
+	return `${action} could not be confirmed: ${cause}. The step is still on the list, ${retry}.`;
+}
+
+/**
+ * What the person is told when a step is dropped. A missing or conflicting
+ * element is explained in plain words, without the element's id; any other
+ * refusal shows the server's own message.
+ */
+function droppedMessage(
+	action: "Undo" | "Redo",
+	error: HistoryRequestError
+): string {
+	if (error.status === 404 || error.status === 409) {
+		const verb = action === "Undo" ? "undone" : "redone";
+		return `This step can no longer be ${verb}: something it depends on has been changed or removed since.`;
+	}
+	return `${action} failed: ${error.message}`;
+}
 
 /**
  * Hook for managing undo/redo operations in the diagram editor.
@@ -51,6 +88,43 @@ export function useHistory() {
 	}, [assuranceCase?.id, setAssuranceCase]);
 
 	/**
+	 * Tells the person an undo or redo failed. A lost connection, a sign-in that
+	 * has lapsed, a timeout, a rate limit or a failure on the server's side may
+	 * pass, so the step goes back on the list it came from. Any other refusal
+	 * means the step cannot be applied as recorded: the case is read again and
+	 * the step is dropped. A missing or conflicting element is explained in
+	 * plain words; any other refusal shows the server's own message.
+	 */
+	const reportFailure = useCallback(
+		async (
+			action: "Undo" | "Redo",
+			error: unknown,
+			entry: HistoryEntry | undefined,
+			putBack: (entry: HistoryEntry) => void
+		) => {
+			if (
+				!(error instanceof HistoryRequestError) ||
+				KEPT_STATUSES.has(error.status) ||
+				error.status >= 500
+			) {
+				if (entry) {
+					putBack(entry);
+				}
+				toastError(
+					keptMessage(
+						action,
+						error instanceof HistoryRequestError ? error.status : undefined
+					)
+				);
+				return;
+			}
+			toastError(droppedMessage(action, error));
+			await refetchCase();
+		},
+		[refetchCase]
+	);
+
+	/**
 	 * Undoes the last operation.
 	 */
 	const undo = useCallback(async () => {
@@ -59,11 +133,10 @@ export function useHistory() {
 		}
 
 		setIsApplying(true);
+		const entry = popUndo();
 
 		try {
-			const entry = popUndo();
 			if (!entry) {
-				setIsApplying(false);
 				return;
 			}
 
@@ -82,11 +155,19 @@ export function useHistory() {
 			toastSuccess(`Undid: ${entry.description}`);
 		} catch (error) {
 			log.error("Undo failed", { error });
-			toastError("Undo failed - element may have been modified");
+			await reportFailure("Undo", error, entry, pushUndo);
 		} finally {
 			setIsApplying(false);
 		}
-	}, [canUndo, popUndo, pushRedo, refetchCase, setIsApplying]);
+	}, [
+		canUndo,
+		popUndo,
+		pushRedo,
+		pushUndo,
+		refetchCase,
+		reportFailure,
+		setIsApplying,
+	]);
 
 	/**
 	 * Redoes the last undone operation.
@@ -97,11 +178,10 @@ export function useHistory() {
 		}
 
 		setIsApplying(true);
+		const entry = popRedo();
 
 		try {
-			const entry = popRedo();
 			if (!entry) {
-				setIsApplying(false);
 				return;
 			}
 
@@ -119,11 +199,19 @@ export function useHistory() {
 			toastSuccess(`Redid: ${entry.description}`);
 		} catch (error) {
 			log.error("Redo failed", { error });
-			toastError("Redo failed - element may have been modified");
+			await reportFailure("Redo", error, entry, pushRedo);
 		} finally {
 			setIsApplying(false);
 		}
-	}, [canRedo, popRedo, pushUndo, refetchCase, setIsApplying]);
+	}, [
+		canRedo,
+		popRedo,
+		pushRedo,
+		pushUndo,
+		refetchCase,
+		reportFailure,
+		setIsApplying,
+	]);
 
 	return {
 		undo,

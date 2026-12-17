@@ -545,10 +545,12 @@ describe("nothing the chat route answers or logs carries a key or an address", (
 			"a stream that breaks halfway",
 			(response: ServerResponse) => {
 				response.writeHead(200, { "content-type": "text/event-stream" });
+				// Destroyed only once the partial write has flushed, so the client
+				// has read it before the connection breaks.
 				response.write(
-					'data: {"id": "1", "choices": [{"index": 0, "delta": {"content": "Hel'
+					'data: {"id": "1", "choices": [{"index": 0, "delta": {"content": "Hel',
+					() => response.socket?.destroy()
 				);
-				response.socket?.destroy();
 			},
 		],
 	])("after %s", async (_label, answer) => {
@@ -556,6 +558,10 @@ describe("nothing the chat route answers or logs carries a key or an address", (
 		await withChatJob(user.id);
 		chatAnswer = (_hit, response) => answer(response);
 		const outcome = await chat(testCase.id, { messages: [asking()] });
+		if (_label === "a stream that breaks halfway") {
+			expect(outcome.text).toContain("The model provider returned an error.");
+			expect(logs.text()).toContain("Assistant stream failed");
+		}
 		for (const secret of [KEY, String(server.port), "127.0.0.1"]) {
 			expect(outcome.text).not.toContain(secret);
 			expect(logs.text()).not.toContain(secret);

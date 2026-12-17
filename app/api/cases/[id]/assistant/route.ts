@@ -17,6 +17,7 @@ import { canAccessCase } from "@/lib/permissions";
 import { claimHealthAvailability } from "@/lib/plugins/assistant/claim-health-availability";
 import { claimHealthPrompt } from "@/lib/plugins/assistant/claim-health-tool";
 import { ASSISTANT_PLUGIN_ID } from "@/lib/plugins/assistant/constants";
+import { inBandErrors } from "@/lib/plugins/assistant/in-band-errors";
 import {
 	modelAccessFor,
 	resolveChatModel,
@@ -224,12 +225,18 @@ export async function POST(
 
 		// The provider's own message is shown to the user, cleaned of the key and
 		// address; it is not logged (see `onError` above).
+		const failureText = (error: unknown) =>
+			providerErrorMessage(error, resolved.secrets);
 		return createUIMessageStreamResponse({
-			stream: result
-				.toUIMessageStream({
-					onError: (error) => providerErrorMessage(error, resolved.secrets),
-				})
-				.pipeThrough(replyNotices(MAX_STEPS)),
+			stream: inBandErrors(
+				result.toUIMessageStream({ onError: failureText }),
+				// A reply that breaks after it began never reaches `onError` above,
+				// so this is where such a failure is logged.
+				(error) => {
+					log.error("Assistant stream failed", describeStreamError(error));
+					return failureText(error);
+				}
+			).pipeThrough(replyNotices(MAX_STEPS)),
 		});
 	} catch (error) {
 		return apiErrorFromUnknown(error);

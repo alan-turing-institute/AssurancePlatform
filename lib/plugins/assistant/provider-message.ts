@@ -185,6 +185,17 @@ function underlying(error: unknown): unknown {
 }
 
 /**
+ * Whether the SDK raised this error around a failure of its own side, not
+ * because the provider answered with one: it wraps what went wrong while
+ * reading a reply that began well ("Failed to process successful response") in
+ * an `APICallError` that carries that failure as its `cause` and has no body
+ * from the provider.
+ */
+function failedLocally(error: APICallError): boolean {
+	return error.cause !== undefined && error.responseBody === undefined;
+}
+
+/**
  * The text for the user when a reply fails: nothing but the provider's own
  * message, cleaned, when the provider answered with an error. Anything else (a
  * refused address, a dropped connection, a failure inside the SDK), and a
@@ -196,7 +207,7 @@ export function providerErrorMessage(
 	secrets: ProviderSecrets
 ): string {
 	const failure = underlying(error);
-	if (!APICallError.isInstance(failure)) {
+	if (!APICallError.isInstance(failure) || failedLocally(failure)) {
 		return PROVIDER_ERROR_TEXT;
 	}
 	return cleanProviderMessage(failure.message, secrets) || PROVIDER_ERROR_TEXT;

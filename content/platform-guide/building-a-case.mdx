@@ -231,6 +231,16 @@ If names in your working case get out of order — after a lot of adding, deleti
 
 The toolbar's history controls are **Undo** (`Cmd+Z`, or `Ctrl+Z`) and **Redo** (`Cmd+Shift+Z`, or `Ctrl+Shift+Z`); both operate on your recent add, edit and delete actions within the current session.
 
+Each time you apply changes in the JSON editor, Undo and Redo treat them as one step.
+Undoing it puts back what the edit changed: elements it deleted come back with their comments and other attached data, elements it moved return to where they were, and lines it removed return with their earlier values.
+Undo works from what the case held just before your edit and what it held just after.
+It leaves alone elements and links that your edit did not touch, even if somebody else changed them in between.
+An element or link that your edit did touch is put back as it was before your edit, so a later change to it, by you or by somebody else, is overwritten.
+If something the step needs has been changed or removed since, for example because somebody else deleted the parent, Undo or Redo is refused, the message says the step can no longer be undone or redone, the case is read again, and the step is dropped.
+Any other refusal also drops the step, and shows the reason the server gave.
+If the connection is lost, you need to sign in again, the request times out or is limited, or the server fails, the step stays on its list so that you can try again.
+If the case cannot be read back after an edit, the edit cannot be undone and the editor says so.
+
 The **More actions** control (the three dots) holds **Convert to pattern**, or **Convert to case** on a pattern, for the case owner and anyone with Admin access; see [Patterns](/docs/platform-guide/templates).
 
 The **Export** control opens the **Export Case** dialog, which offers four independent ways to take a copy of your case:
