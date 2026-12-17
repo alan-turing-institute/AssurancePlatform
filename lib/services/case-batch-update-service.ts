@@ -5,7 +5,6 @@
  * Used by the JSON editor to apply multiple changes in a single transaction.
  */
 
-import { parseContextEntries } from "@/lib/case/defined-terms";
 import {
 	type PatternMarkerChanges,
 	patternMarkersForEdit,
@@ -24,12 +23,19 @@ import {
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { isWriteConflict } from "@/lib/prisma-errors";
-import {
-	type ContextEntry,
-	isNamedContextEntry,
-} from "@/lib/schemas/context-entry";
 import { validateElementName } from "@/lib/schemas/element-validation";
-import { checkContextEntriesForCase } from "@/lib/services/context-entry-rules";
+import {
+	creatingNewDeclarations,
+	findMarkedForCreates,
+	ListedElementsMissingError,
+	markDeleted,
+	readStoredForCreates,
+	restoreRefusal,
+	type StoredForCreate,
+	takeMovedEntriesOff,
+	validateContextEntries,
+	writeCreated,
+} from "@/lib/services/case-batch-restore";
 import {
 	calculateLevelFromParentChain,
 	EVIDENCE_PARENT_CHANGE_ERROR,
@@ -61,18 +67,6 @@ const log = logger.child({ component: "case-batch-update-service" });
 
 /** The refusal of a batch that changes one element more than once. */
 const ELEMENT_CHANGED_ONCE = "A batch can change an element only once";
-
-/**
- * Thrown inside the batch's transaction when fewer elements were deleted than
- * the batch lists: another change to the case removed some of them after the
- * batch was checked. Nothing is written, and the answer is the same conflict
- * as for any other change that got in first.
- */
-class ListedElementsMissingError extends Error {
-	constructor() {
-		super("The case changed while the batch was applied");
-	}
-}
 
 /**
  * Thrown inside the batch's transaction when a move would make an element its
@@ -394,48 +388,6 @@ type TransactionClient = TransactionCallback extends (
 	? T
 	: never;
 
-/**
- * Named context entries: every element's names unique, and every id used once
- * in the case, judged on the state the case will be in after the whole batch.
- * A batch that deletes an element (or removes an entry) and creates the same
- * entry again therefore passes. A batch that carries no named entry cannot add
- * a clash, so it does not read the case's context at all.
- */
-async function validateContextEntries(
-	caseId: string,
-	creates: CreateChange[],
-	updates: UpdateChange[],
-	deletes: DeleteChange[]
-): Promise<string | null> {
-	const carriesNamedEntry = [...creates, ...updates].some((change) =>
-		(change.data.context ?? []).some(isNamedContextEntry)
-	);
-	if (!carriesNamedEntry) {
-		return null;
-	}
-	// Every element of the case, including those in the bin, whose entries
-	// would come back on a restore.
-	const rows = await prisma.assuranceElement.findMany({
-		where: { caseId },
-		select: { id: true, context: true },
-	});
-	const finalContext = new Map<string, ContextEntry[]>(
-		rows.map((row) => [row.id, parseContextEntries(row.context)])
-	);
-	for (const change of deletes) {
-		finalContext.delete(change.elementId);
-	}
-	for (const change of creates) {
-		finalContext.set(change.elementId, change.data.context ?? []);
-	}
-	for (const change of updates) {
-		if (change.data.context !== undefined) {
-			finalContext.set(change.elementId, change.data.context);
-		}
-	}
-	return checkContextEntriesForCase(finalContext.values()) ?? null;
-}
-
 /** A goal as it is stored, before a batch changes it. */
 interface StoredGoal {
 	isDefeater: boolean;
@@ -708,10 +660,10 @@ async function validateEditAccess(
  *   `elementId` in this batch — otherwise a batch containing both
  *   `{type:"delete", elementId:X}` and `{type:"create", elementId:X, ...}`
  *   for a foreign X would pass ownership (X "will exist" by the time the
- *   create runs), and since `applyDeletes` runs before `applyCreates`, the
- *   victim's row could be hard-deleted and silently recreated under the
- *   attacker's case. This check refuses it first, and `applyDeletes` itself
- *   only deletes rows of the case being written.
+ *   create runs), and since the deletes run before the creates, the
+ *   victim's row could be removed and silently rewritten under the
+ *   attacker's case. This check refuses it first, and the deletes and the
+ *   writes of brought-back elements only touch rows of the case being written.
  * - MAY-BE-SATISFIED-BY-A-SIBLING-CREATE ids — parent references
  *   (`parentId` on a create/update) and FK-style references to another
  *   element (`defeatsElementId` on a create/update, both sides of a
@@ -724,13 +676,12 @@ async function validateEditAccess(
  * reference is missing or belongs to a different case, so a batch is atomic
  * in its acceptance as well as its application.
  *
- * Soft-deleted elements (`deletedAt` set) are NOT excluded from the lookup:
- * every other query in this file (`fetchLevelInfo`, `validateCreateParents`)
- * already ignores `deletedAt`, and `applyDeletes` hard-deletes rows, so
- * treating a soft-deleted row as still "belonging to its case" here matches
- * how the rest of this file already behaves — it does not open a new hole,
- * and excluding them would just add an inconsistent extra rule for this one
- * validator.
+ * An element marked as deleted does not count as existing: a reference to
+ * one is refused like a reference to an id that is not in the case. The one
+ * exception is a delete's own target, which the transaction answers as a
+ * conflict when it is no longer live. A reference to a sibling create's id
+ * is not looked up at all, and a create of a marked element's id brings it
+ * back.
  *
  * The error message names the offending id(s) but never the case they
  * actually belong to, so a caller probing for other cases' element ids
@@ -792,11 +743,16 @@ async function validateElementOwnership(
 	const ids = Array.from(referencedIds);
 	const rows = await prisma.assuranceElement.findMany({
 		where: { id: { in: ids } },
-		select: { id: true, caseId: true },
+		select: { id: true, caseId: true, deletedAt: true },
 	});
 	const rowById = new Map(rows.map((r) => [r.id, r]));
+	const deleteTargets = new Set(deletes.map((c) => c.elementId));
 
-	const offendingIds = ids.filter((id) => rowById.get(id)?.caseId !== caseId);
+	const offendingIds = ids.filter((id) => {
+		const row = rowById.get(id);
+		const broughtBack = createdIds.has(id) || deleteTargets.has(id);
+		return row?.caseId !== caseId || (row.deletedAt && !broughtBack);
+	});
 	if (offendingIds.length > 0) {
 		return `Element${offendingIds.length > 1 ? "s" : ""} ${offendingIds.join(", ")} not found in this case`;
 	}
@@ -854,7 +810,7 @@ async function validateCreateParents(
 	const existingParents =
 		parentIdsToCheck.length > 0
 			? await prisma.assuranceElement.findMany({
-					where: { id: { in: parentIdsToCheck } },
+					where: { id: { in: parentIdsToCheck }, deletedAt: null },
 					select: { id: true },
 				})
 			: [];
@@ -1239,34 +1195,9 @@ function buildCreateData(
 }
 
 /**
- * Applies delete operations in one statement, on the rows of this case.
- * Deleting an element also deletes everything beneath it, and the batch lists
- * those elements too, so deleting them one by one would fail on the first one
- * the parent's delete had already taken with it. Every listed element must be
- * found: if fewer rows go than were listed, the batch is rolled back rather
- * than deleting less than it was asked to.
- */
-async function applyDeletes(
-	tx: TransactionClient,
-	caseId: string,
-	deletes: DeleteChange[]
-): Promise<void> {
-	if (deletes.length === 0) {
-		return;
-	}
-	const ids = deletes.map((change) => change.elementId);
-	const { count } = await tx.assuranceElement.deleteMany({
-		where: { id: { in: ids }, caseId },
-	});
-	if (count < ids.length) {
-		throw new ListedElementsMissingError();
-	}
-}
-
-/**
  * Flags, ahead of the deletes, every challenge that survives this batch but
- * names an element the deletes remove. The database would clear the target on
- * its own; this also sets `defeatsDangling` so the break is recorded. Runs
+ * names an element the deletes remove, clearing its target and setting
+ * `defeatsDangling` so the break is recorded. Runs
  * after `detachMovedElementsFromDeletes`, so the set of elements removed
  * with the deletes is the one that is actually about to go. A challenge the
  * batch re-points is left for its own update.
@@ -1291,7 +1222,7 @@ async function flagDefeatsOfDeletes(
 		}
 	}
 	const repointed = updates
-		.filter((change) => change.data.defeatsElementId !== undefined)
+		.filter((change) => change.data.defeatsElementId)
 		.map((change) => change.elementId);
 	await nullifyDanglingDefeats(tx, caseId, [...removed], repointed);
 }
@@ -1354,10 +1285,13 @@ async function applyCreates(
 	tx: TransactionClient,
 	creates: CreateChange[],
 	caseId: string,
-	userId: string
+	userId: string,
+	storedBefore: Map<string, StoredForCreate>
 ): Promise<void> {
 	const createMap = new Map(creates.map((c) => [c.elementId, c]));
 	const created = new Set<string>();
+	// A create of an element marked as deleted writes that element again.
+	const marked = await findMarkedForCreates(tx, caseId, creates, storedBefore);
 	// Levels of elements created earlier in this same call, keyed by
 	// elementId — populated as createOne runs (parent-before-child order is
 	// required by the self-referencing FK, so creates stay per-row writes).
@@ -1437,7 +1371,7 @@ async function applyCreates(
 			level,
 			userId
 		);
-		await tx.assuranceElement.create({ data: createData });
+		await writeCreated(tx, createData, marked.get(change.elementId));
 		created.add(change.elementId);
 		levelById.set(change.elementId, level);
 	};
@@ -1477,6 +1411,9 @@ function buildUpdateData(data: UpdateElementData): Record<string, unknown> {
 		if (data[field] !== undefined) {
 			updateData[field] = data[field];
 		}
+	}
+	if (data.defeatsElementId) {
+		updateData.defeatsDangling = false;
 	}
 
 	return updateData;
@@ -2079,9 +2016,13 @@ export async function applyBatchUpdate(
 	// ADR 0004 D3 write rule: assertionStatus is author-declared only — see
 	// enforceAssertionStatusRules's docstring (element-service.ts) for why
 	// case-level EDIT access alone isn't a sufficient gate.
+	// A create that brings an element back with the status or referenced case it
+	// already holds declares nothing new.
+	const storedBefore = await readStoredForCreates(caseId, creates, deletes);
+	const declared = creatingNewDeclarations(creates, storedBefore);
 	const assertionStatusError = await validateAssertionStatusChanges(
 		userId,
-		creates,
+		declared,
 		updates
 	);
 	if (assertionStatusError) {
@@ -2093,7 +2034,7 @@ export async function applyBatchUpdate(
 	// see validateModuleReferenceChanges's docstring.
 	const moduleReferenceError = await validateModuleReferenceChanges(
 		userId,
-		creates,
+		declared,
 		updates
 	);
 	if (moduleReferenceError) {
@@ -2135,8 +2076,9 @@ export async function applyBatchUpdate(
 			await applyUnlinkEvidence(tx, unlinks);
 			await detachMovedElementsFromDeletes(tx, caseId, updates, deletes);
 			await flagDefeatsOfDeletes(tx, caseId, updates, deletes);
-			await applyDeletes(tx, caseId, deletes);
-			await applyCreates(tx, creates, caseId, userId);
+			const marks = await markDeleted(tx, caseId, userId, deletes);
+			await takeMovedEntriesOff(tx, marks, creates, updates);
+			await applyCreates(tx, creates, caseId, userId, storedBefore);
 			await applyUpdates(tx, caseId, updates);
 			await assertNoParentLoop(tx, updates);
 			await applyLinkEvidence(tx, links);
@@ -2164,6 +2106,10 @@ export async function applyBatchUpdate(
 			// elements this one was to delete. Nothing was written.
 			log.warn("Batch update ended by a write conflict", { error });
 			return { error: CASE_MODIFIED, conflictDetected: true };
+		}
+		const refusal = restoreRefusal(error);
+		if (refusal) {
+			return refusal;
 		}
 		log.error("Batch update failed", { error });
 		return { error: shownMessage(error) };

@@ -6,6 +6,7 @@
  * before/after snapshots, allowing operations to be reversed.
  */
 
+import type { ElementChange } from "@/lib/case/tree-diff";
 import type { ContextEntry } from "@/lib/schemas/context-entry";
 
 /** Operation type for history commands */
@@ -15,7 +16,15 @@ export type OperationType =
 	| "delete"
 	| "move"
 	| "detach"
-	| "attach";
+	| "attach"
+	| "batch";
+
+/** The changes that undo and redo an edit made as one batch. */
+export interface BatchHistory {
+	caseId: string;
+	redo: ElementChange[];
+	undo: ElementChange[];
+}
 
 /**
  * Snapshot of an element's state at a point in time.
@@ -57,6 +66,8 @@ export interface ElementSnapshot {
  */
 export interface HistoryCommand {
 	after: ElementSnapshot | null;
+	/** For a batch command: the changes that undo and redo it, applied through the case's batch route. */
+	batch?: BatchHistory;
 	before: ElementSnapshot | null;
 	elementId: string;
 	elementType: string;

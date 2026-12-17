@@ -10,7 +10,7 @@ import {
 	Sun,
 } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,6 +22,7 @@ import { PresetSwatch } from "@/components/ui/preset-swatch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { CaseFitContext } from "@/hooks/use-case-viewport";
 import { useUnsupportedMarkerSwitch } from "@/hooks/use-unsupported-marker-switch";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -41,6 +42,7 @@ const directionOptions = [
 ] as const;
 
 export function CaseSettingsPopover() {
+	const requestFit = useContext(CaseFitContext);
 	const { theme, setTheme, resolvedTheme } = useTheme();
 	const { preset, setPreset, availablePresets } = useThemePreset();
 	const {
@@ -69,6 +71,7 @@ export function CaseSettingsPopover() {
 		await new Promise<void>((resolve) => {
 			setTimeout(async () => {
 				await triggerLayout();
+				requestFit?.();
 				resolve();
 			}, 0);
 		});
