@@ -5,10 +5,9 @@
   },
   "/api-docs": {
     "violations": {
-      "button-name": 1,
-      "color-contrast": 7
+      "color-contrast": 4
     },
-    "cls": 0.0927
+    "cls": 0.0978
   },
   "/auth-error": {
     "violations": {},

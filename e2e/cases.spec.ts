@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expectNoTooltips } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { CASE_URL_PATTERN, STATUS_BUTTON_PATTERN } from "./helpers/constants";
 import { openSelect } from "./helpers/select";
@@ -285,7 +286,13 @@ test.describe("Case management", () => {
 				.getByRole("dialog", { name: "Help", exact: true })
 				.getByRole("heading", { name: "Help", exact: true, level: 2 })
 		).toBeVisible();
+		await expectNoTooltips(page);
 		await page.keyboard.press("Escape");
+		// Radix returns focus to the Help button only when the dialog has
+		// finished closing, and that would pull focus out of the popover below.
+		await expect(
+			page.getByRole("dialog", { name: "Help", exact: true })
+		).toBeHidden();
 
 		const settings = page.getByRole("button", {
 			name: "Settings",

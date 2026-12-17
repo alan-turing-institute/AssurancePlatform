@@ -1,141 +1,177 @@
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import Link from "next/link";
+import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
-import {
-	renderWithoutProviders,
-	screen,
-} from "@/src/__tests__/utils/test-utils";
-import { Button } from "./button";
-
-// Regex constants for text matching
-const CLICK_ME_REGEX = /click me/i;
-const DISABLED_REGEX = /disabled/i;
-const CUSTOM_REGEX = /custom/i;
-const LINK_BUTTON_REGEX = /link button/i;
-const SUBMIT_FORM_REGEX = /submit form/i;
+import { Button } from "@/components/ui/button";
 
 describe("Button", () => {
-	it("should render with default props", () => {
-		renderWithoutProviders(<Button>Click me</Button>);
+	it("is a button named by its text", () => {
+		render(<Button>Save</Button>);
 
-		const button = screen.getByRole("button", { name: CLICK_ME_REGEX });
-		expect(button).toBeInTheDocument();
-		expect(button).toHaveClass("inline-flex", "items-center", "justify-center");
+		expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
 	});
 
-	it("should render with different variants", () => {
-		const { rerender } = renderWithoutProviders(
-			<Button variant="default">Default</Button>
+	it("is named by aria-label when it holds only an icon", () => {
+		render(
+			<Button aria-label="Close panel">
+				<svg aria-hidden="true" />
+			</Button>
 		);
-		expect(screen.getByRole("button")).toHaveClass("bg-primary");
 
-		rerender(<Button variant="destructive">Destructive</Button>);
-		expect(screen.getByRole("button")).toHaveClass("bg-destructive");
-
-		rerender(<Button variant="outline">Outline</Button>);
-		expect(screen.getByRole("button")).toHaveClass("border", "border-input");
-
-		rerender(<Button variant="secondary">Secondary</Button>);
-		expect(screen.getByRole("button")).toHaveClass("bg-secondary");
-
-		rerender(<Button variant="ghost">Ghost</Button>);
-		expect(screen.getByRole("button")).toHaveClass("hover:bg-accent");
-
-		rerender(<Button variant="link">Link</Button>);
-		expect(screen.getByRole("button")).toHaveClass(
-			"text-primary",
-			"underline-offset-4"
-		);
+		expect(
+			screen.getByRole("button", { name: "Close panel" })
+		).toBeInTheDocument();
 	});
 
-	it("should render with different sizes", () => {
-		const { rerender } = renderWithoutProviders(
-			<Button size="sm">Small</Button>
-		);
-		expect(screen.getByRole("button")).toHaveClass("h-9", "px-3");
+	it("calls onClick once when clicked", async () => {
+		const onClick = vi.fn();
+		render(<Button onClick={onClick}>Go</Button>);
 
-		rerender(<Button size="lg">Large</Button>);
-		expect(screen.getByRole("button")).toHaveClass("h-11", "px-8");
+		await userEvent.click(screen.getByRole("button", { name: "Go" }));
 
-		rerender(<Button size="icon">Icon</Button>);
-		expect(screen.getByRole("button")).toHaveClass("h-10", "w-10");
+		expect(onClick).toHaveBeenCalledTimes(1);
 	});
 
-	it("should handle click events", async () => {
+	it.each(["{Enter}", " "])(
+		"calls onClick once when %j is pressed with focus on it",
+		async (key) => {
+			const user = userEvent.setup();
+			const onClick = vi.fn();
+			render(<Button onClick={onClick}>Go</Button>);
+
+			await user.tab();
+			await user.keyboard(key);
+
+			expect(onClick).toHaveBeenCalledTimes(1);
+		}
+	);
+
+	it("is reported disabled, skipped by Tab and ignores clicks when disabled", async () => {
 		const user = userEvent.setup();
-		const handleClick = vi.fn();
-
-		renderWithoutProviders(<Button onClick={handleClick}>Click me</Button>);
-
-		const button = screen.getByRole("button", { name: CLICK_ME_REGEX });
-		await user.click(button);
-
-		expect(handleClick).toHaveBeenCalledTimes(1);
-	});
-
-	it("should be disabled when disabled prop is true", () => {
-		renderWithoutProviders(<Button disabled>Disabled</Button>);
-
-		const button = screen.getByRole("button", { name: DISABLED_REGEX });
-		expect(button).toBeDisabled();
-		expect(button).toHaveClass(
-			"disabled:pointer-events-none",
-			"disabled:opacity-50"
+		const onClick = vi.fn();
+		render(
+			<>
+				<Button disabled onClick={onClick}>
+					Locked
+				</Button>
+				<Button>Next</Button>
+			</>
 		);
+
+		await user.click(screen.getByRole("button", { name: "Locked" }));
+		await user.tab();
+
+		expect(screen.getByRole("button", { name: "Locked" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Next" })).toHaveFocus();
+		expect(onClick).not.toHaveBeenCalled();
 	});
 
-	it("should accept custom className", () => {
-		renderWithoutProviders(<Button className="custom-class">Custom</Button>);
+	it("submits its form when it has no type", async () => {
+		const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+		render(
+			<form onSubmit={onSubmit}>
+				<Button>Send</Button>
+			</form>
+		);
 
-		const button = screen.getByRole("button", { name: CUSTOM_REGEX });
-		expect(button).toHaveClass("custom-class");
+		await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+		expect(onSubmit).toHaveBeenCalledTimes(1);
 	});
 
-	it("should render as child component when asChild is true", () => {
-		renderWithoutProviders(
+	it("does not submit its form when type is button", async () => {
+		const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+		render(
+			<form onSubmit={onSubmit}>
+				<Button type="button">Peek</Button>
+			</form>
+		);
+
+		await userEvent.click(screen.getByRole("button", { name: "Peek" }));
+
+		expect(onSubmit).not.toHaveBeenCalled();
+	});
+
+	it("renders only a link, with the child's text and href, when asChild wraps a Link", () => {
+		render(
 			<Button asChild>
-				<a href="/">Link Button</a>
+				<Link href="/dashboard">Dashboard</Link>
 			</Button>
 		);
 
-		const link = screen.getByRole("link", { name: LINK_BUTTON_REGEX });
-		expect(link).toBeInTheDocument();
-		expect(link.tagName).toBe("A");
-		expect(link).toHaveAttribute("href", "/");
+		const link = screen.getByRole("link", { name: "Dashboard" });
+		expect(link).toHaveAttribute("href", "/dashboard");
+		expect(screen.queryByRole("button")).not.toBeInTheDocument();
 	});
 
-	it("should forward ref correctly", () => {
-		const ref = vi.fn();
+	it("reports pressed state as a toggle button", () => {
+		render(<Button aria-pressed="true">Bold</Button>);
 
-		renderWithoutProviders(<Button ref={ref}>Ref Button</Button>);
-
-		expect(ref).toHaveBeenCalledWith(expect.any(HTMLButtonElement));
+		expect(screen.getByRole("button", { name: "Bold", pressed: true })).toBeInTheDocument();
 	});
 
-	it("should have correct accessibility attributes", () => {
-		renderWithoutProviders(
-			<Button aria-label="Submit form" type="submit">
-				Submit
-			</Button>
+	it("reports expanded state", () => {
+		render(<Button aria-expanded="false">Menu</Button>);
+
+		expect(
+			screen.getByRole("button", { name: "Menu", expanded: false })
+		).toBeInTheDocument();
+	});
+
+	it("takes its description from aria-describedby", () => {
+		render(
+			<>
+				<Button aria-describedby="why">Publish</Button>
+				<p id="why">Add a title first</p>
+			</>
 		);
 
-		const button = screen.getByRole("button", { name: SUBMIT_FORM_REGEX });
-		expect(button).toHaveAttribute("type", "submit");
-		expect(button).toHaveAttribute("aria-label", "Submit form");
+		expect(
+			screen.getByRole("button", { name: "Publish" })
+		).toHaveAccessibleDescription("Add a title first");
 	});
 
-	it("should prevent click when disabled", async () => {
+	it("takes a description from title", () => {
+		render(<Button title="Shortcut: S">Save</Button>);
+
+		expect(
+			screen.getByRole("button", { name: "Save" })
+		).toHaveAccessibleDescription("Shortcut: S");
+	});
+
+	it("lets a caller move focus to it through a ref", () => {
+		const ref = createRef<HTMLButtonElement>();
+		render(<Button ref={ref}>Return here</Button>);
+
+		ref.current?.focus();
+
+		expect(screen.getByRole("button", { name: "Return here" })).toHaveFocus();
+	});
+
+	it("stays in the Tab order and is reported disabled with aria-disabled", async () => {
 		const user = userEvent.setup();
-		const handleClick = vi.fn();
+		render(<Button aria-disabled="true">Held</Button>);
 
-		renderWithoutProviders(
-			<Button disabled onClick={handleClick}>
-				Disabled
+		await user.tab();
+
+		const button = screen.getByRole("button", { name: "Held" });
+		expect(button).toHaveFocus();
+		expect(button).toHaveAttribute("aria-disabled", "true");
+		expect(button).not.toBeDisabled();
+	});
+
+	it("does not itself block the click when only aria-disabled is set", async () => {
+		const user = userEvent.setup({ pointerEventsCheck: 0 });
+		const onClick = vi.fn();
+		render(
+			<Button aria-disabled="true" onClick={onClick}>
+				Held
 			</Button>
 		);
 
-		const button = screen.getByRole("button", { name: DISABLED_REGEX });
-		await user.click(button);
+		await user.click(screen.getByRole("button", { name: "Held" }));
 
-		expect(handleClick).not.toHaveBeenCalled();
+		expect(onClick).toHaveBeenCalledTimes(1);
 	});
 });

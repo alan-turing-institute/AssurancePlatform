@@ -10,6 +10,7 @@
  * and generates link/unlink changes for evidence moves.
  */
 
+import { contextEqual } from "@/lib/case/context-equal";
 import type {
 	AssertionStatus,
 	CaseExportNested,
@@ -49,7 +50,7 @@ export interface UpdateElementData {
 	assertionStatus?: AssertionStatus | null;
 	assumption?: string | null;
 	context?: ContextEntry[];
-	defeatsElementId?: string;
+	defeatsElementId?: string | null;
 	description?: string;
 	inSandbox?: boolean;
 	isDefeater?: boolean;
@@ -403,49 +404,6 @@ function keepWhatHangsFromEvidenceNoLongerShown(
 }
 
 /**
- * Whether two context entries are the same. A named entry is compared by its
- * fields, so the order of its keys does not matter (the database returns keys
- * in its own order); being a variable is part of what it is.
- */
-function contextEntriesEqual(a: ContextEntry, b: ContextEntry): boolean {
-	if (typeof a === "string" || typeof b === "string") {
-		return a === b;
-	}
-	return (
-		a.id === b.id &&
-		a.name === b.name &&
-		a.text === b.text &&
-		a.value === b.value &&
-		(a.variable === true) === (b.variable === true)
-	);
-}
-
-/**
- * Compares two context lists entry by entry, in order.
- */
-export function contextEqual(
-	a: ContextEntry[] | undefined,
-	b: ContextEntry[] | undefined
-): boolean {
-	if (a === b) {
-		return true;
-	}
-	if (!(a || b)) {
-		return true;
-	}
-	if (!(a && b)) {
-		return false;
-	}
-	if (a.length !== b.length) {
-		return false;
-	}
-	return a.every((entry, i) => {
-		const other = b[i];
-		return other !== undefined && contextEntriesEqual(entry, other);
-	});
-}
-
-/**
  * List of scalar fields to compare between elements.
  * Note: parentId is only compared for non-evidence elements.
  */
@@ -469,6 +427,27 @@ const SCALAR_FIELDS = [
 ] as const;
 
 /**
+ * Fields the server derives or cannot clear: a line removed from the document
+ * is not a change to them.
+ */
+const NOT_CLEARED_BY_REMOVAL = new Set<string>([
+	"level",
+	"moduleReferenceId",
+	"moduleEmbedType",
+]);
+
+/**
+ * A field's value as a change carries it. A line left out of the document
+ * clears the field: to null, or to false for the counter-goal flag.
+ */
+function fieldValue(
+	field: (typeof SCALAR_FIELDS)[number],
+	element: FlatElement
+) {
+	return element[field] ?? (field === "isDefeater" ? false : null);
+}
+
+/**
  * Computes the field-level changes between two elements.
  * Returns undefined if there are no changes.
  */
@@ -481,8 +460,12 @@ function computeElementChanges(
 
 	// Compare scalar fields using data-driven approach
 	for (const field of SCALAR_FIELDS) {
-		if (current[field] !== edited[field]) {
-			(changes as Record<string, unknown>)[field] = edited[field];
+		if (edited[field] === undefined && NOT_CLEARED_BY_REMOVAL.has(field)) {
+			continue;
+		}
+		const next = fieldValue(field, edited);
+		if (fieldValue(field, current) !== next) {
+			(changes as Record<string, unknown>)[field] = next;
 			hasChanges = true;
 		}
 	}
@@ -495,8 +478,8 @@ function computeElementChanges(
 	}
 
 	// Compare context array separately
-	if (!contextEqual(current.context, edited.context)) {
-		changes.context = edited.context;
+	if (!contextEqual(current.context ?? [], edited.context ?? [])) {
+		changes.context = edited.context ?? [];
 		hasChanges = true;
 	}
 

@@ -11,7 +11,6 @@ import {
 import ReactFlow, {
 	Background,
 	Controls,
-	useReactFlow,
 	useUpdateNodeInternals,
 } from "reactflow";
 
@@ -21,6 +20,7 @@ import ChallengesEdge from "@/components/cases/challenges-edge";
 import { nodeTypes } from "@/components/cases/node-type-resolver";
 import SupportEdge from "@/components/cases/support-edge";
 import { useAutoScreenshot } from "@/hooks/use-auto-screenshot";
+import { CaseFitContext, useCaseViewport } from "@/hooks/use-case-viewport";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import { caseAccessAtLeast } from "@/lib/case/case-access";
 import { caseFingerprint } from "@/lib/case/case-fingerprint";
@@ -51,7 +51,6 @@ interface FlowProps {
 }
 
 function Flow({ liveUpdatesNotice }: FlowProps) {
-	const { fitView } = useReactFlow();
 	const updateNodeInternals = useUpdateNodeInternals();
 	const {
 		nodes,
@@ -66,6 +65,7 @@ function Flow({ liveUpdatesNotice }: FlowProps) {
 		setLayoutDirection,
 	} = useStore();
 
+	const { minZoom, requestFit } = useCaseViewport(nodes, layoutDirection);
 	const [loading, setLoading] = useState(true);
 	const [showOrphanMessage, setShowOrphanMessage] = useState<boolean>(true);
 
@@ -96,9 +96,7 @@ function Flow({ liveUpdatesNotice }: FlowProps) {
 			setNodes(keepLiveSelection(layouted.nodes, useStore.getState().nodes));
 			setEdges(layouted.edges);
 
-			window.requestAnimationFrame(() => {
-				fitView();
-			});
+			requestFit();
 		} catch (error) {
 			logger.error("onLayout failed; canvas positions unchanged", { error });
 			toast({
@@ -144,7 +142,7 @@ function Flow({ liveUpdatesNotice }: FlowProps) {
 				const { caseNodes, caseEdges } = result;
 
 				// Send new nodes & edges to layout function
-				layoutNodes(caseNodes, caseEdges);
+				await layoutNodes(caseNodes, caseEdges);
 				setLoading(false);
 			} else {
 				setLoading(false);
@@ -221,24 +219,26 @@ function Flow({ liveUpdatesNotice }: FlowProps) {
 				</div>
 			) : (
 				<div data-tour="canvas" id="ChartFlow" ref={reactFlowWrapper}>
-					<ReactFlow
-						className="min-h-screen"
-						edges={displayEdges}
-						edgeTypes={edgeTypes}
-						fitView
-						id="ReactFlow"
-						nodes={nodes}
-						nodesConnectable={false}
-						nodesDraggable={false}
-						nodeTypes={nodeTypes}
-						onKeyDown={stopSpaceScrollOnDiagramItem}
-						onNodesChange={onNodesChange}
-						panActivationKeyCode={null}
-					>
-						<Controls className="z-50" />
-						<Background />
-					</ReactFlow>
-					<ActionButtons actions={{ onLayout }} notifyError={notifyError} />
+					<CaseFitContext value={requestFit}>
+						<ReactFlow
+							className="min-h-screen"
+							edges={displayEdges}
+							edgeTypes={edgeTypes}
+							id="ReactFlow"
+							minZoom={minZoom}
+							nodes={nodes}
+							nodesConnectable={false}
+							nodesDraggable={false}
+							nodeTypes={nodeTypes}
+							onKeyDown={stopSpaceScrollOnDiagramItem}
+							onNodesChange={onNodesChange}
+							panActivationKeyCode={null}
+						>
+							<Controls className="z-50" />
+							<Background />
+						</ReactFlow>
+						<ActionButtons actions={{ onLayout }} notifyError={notifyError} />
+					</CaseFitContext>
 					{/* Comments Sheet - controlled by store state */}
 					<CommentsSheet />
 					<div className="pointer-events-none absolute top-16 left-0 w-full">

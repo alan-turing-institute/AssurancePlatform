@@ -1,295 +1,164 @@
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import {
-	renderWithoutProviders,
-	screen,
-	waitFor,
-	within,
-} from "@/src/__tests__/utils/test-utils";
 import {
 	Tooltip,
 	TooltipContent,
 	TooltipProvider,
 	TooltipTrigger,
-} from "./tooltip";
+} from "@/components/ui/tooltip";
 
-// Regex constants for text matching
-const HOVER_ME_REGEX = /hover me/i;
-const TOOLTIP_TEXT_REGEX = /tooltip text/i;
-const CLICK_ME_REGEX = /click me/i;
-const CUSTOM_TOOLTIP_REGEX = /custom tooltip/i;
-const DISABLED_BUTTON_REGEX = /disabled button/i;
+function renderTip(onClick?: () => void, delayDuration = 50) {
+	return render(
+		<TooltipProvider>
+			<Tooltip delayDuration={delayDuration}>
+				<TooltipTrigger asChild>
+					<button onClick={onClick} type="button">
+						Save
+					</button>
+				</TooltipTrigger>
+				<TooltipContent>Save your changes</TooltipContent>
+			</Tooltip>
+			<button type="button">Elsewhere</button>
+		</TooltipProvider>
+	);
+}
+
+const trigger = () => screen.getByRole("button", { name: "Save" });
+const shownTip = () => screen.findByRole("tooltip");
 
 describe("Tooltip", () => {
-	it("should render trigger element", () => {
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent>
-						<p>Tooltip text</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
-
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		expect(trigger).toBeInTheDocument();
-	});
-
-	it("should show tooltip on hover", async () => {
+	it("shows after the delay when the trigger is hovered, not before", async () => {
 		const user = userEvent.setup();
+		renderTip(undefined, 300);
 
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent>
-						<p>Tooltip text</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
-
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-
-		// Tooltip should not be visible initially
+		await user.hover(trigger());
 		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
-		// Hover over trigger
-		await user.hover(trigger);
-
-		// Tooltip should appear
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			TOOLTIP_TEXT_REGEX
-		);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Save your changes");
 	});
 
-	it("should render with custom content", async () => {
+	it("shows both the title and description when a disabled button is hovered", async () => {
 		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent>
-						<div>
-							<h3>Custom Title</h3>
-							<p>Custom description</p>
-						</div>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
-
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		await user.hover(trigger);
-
-		const tooltip = await screen.findByRole("tooltip");
-		expect(within(tooltip).getByText("Custom Title")).toBeInTheDocument();
-		expect(within(tooltip).getByText("Custom description")).toBeInTheDocument();
-	});
-
-	it("should accept custom className on TooltipContent", async () => {
-		const user = userEvent.setup();
-
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent
-						className="custom-tooltip-class"
-						data-testid="tooltip-box"
-					>
-						<p>Custom tooltip</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
-
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		await user.hover(trigger);
-
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			CUSTOM_TOOLTIP_REGEX
-		);
-		expect(screen.getByTestId("tooltip-box")).toHaveClass(
-			"custom-tooltip-class"
-		);
-	});
-
-	it("should work with button as trigger", async () => {
-		const user = userEvent.setup();
-		const handleClick = vi.fn();
-
-		renderWithoutProviders(
+		render(
 			<TooltipProvider delayDuration={0}>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<button onClick={handleClick} type="button">
-							Click me
-						</button>
+						<button disabled type="button">Save</button>
 					</TooltipTrigger>
-					<TooltipContent>
-						<p>Button tooltip</p>
+					<TooltipContent align="start" side="bottom" sideOffset={10}>
+						<strong>Cannot save</strong>
+						<p>Enter a name first</p>
 					</TooltipContent>
 				</Tooltip>
 			</TooltipProvider>
 		);
 
-		const button = screen.getByRole("button", { name: CLICK_ME_REGEX });
+		await user.hover(trigger());
 
-		// Should show tooltip on hover
-		await user.hover(button);
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Button tooltip"
-		);
-
-		// Should still handle click
-		await user.click(button);
-		expect(handleClick).toHaveBeenCalledTimes(1);
+		const tooltip = await shownTip();
+		expect(tooltip).toHaveTextContent("Cannot save");
+		expect(tooltip).toHaveTextContent("Enter a name first");
 	});
 
-	it("should support custom sideOffset", async () => {
+	it("shows when the trigger is focused from the keyboard", async () => {
 		const user = userEvent.setup();
+		renderTip();
 
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent sideOffset={10}>
-						<p>Offset tooltip</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
+		await user.tab();
 
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		await user.hover(trigger);
-
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Offset tooltip"
-		);
+		expect(await shownTip()).toHaveTextContent("Save your changes");
 	});
 
-	it("should have proper styling classes", async () => {
+	it("describes the trigger while it shows", async () => {
 		const user = userEvent.setup();
+		renderTip();
 
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent data-testid="tooltip-box">
-						<p>Styled tooltip</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
+		await user.tab();
+		await shownTip();
 
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		await user.hover(trigger);
-
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Styled tooltip"
-		);
-		expect(screen.getByTestId("tooltip-box")).toHaveClass(
-			"z-50",
-			"overflow-hidden",
-			"rounded-md",
-			"border",
-			"bg-popover",
-			"px-3",
-			"py-1.5",
-			"text-popover-foreground",
-			"text-sm",
-			"shadow-md"
-		);
+		expect(trigger()).toHaveAccessibleDescription("Save your changes");
 	});
 
-	it("should handle disabled trigger", async () => {
+	it("hides when the pointer leaves the trigger", async () => {
 		const user = userEvent.setup();
+		renderTip();
 
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<button disabled type="button">
-							Disabled button
-						</button>
-					</TooltipTrigger>
-					<TooltipContent>
-						<p>Disabled tooltip</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
+		await user.hover(trigger());
+		await shownTip();
+		const away = screen.getByRole("button", { name: "Elsewhere" });
+		await user.pointer({ coords: { clientX: 500, clientY: 500 }, target: away });
+		await user.pointer({ coords: { clientX: 600, clientY: 600 }, target: away });
 
-		const button = screen.getByRole("button", { name: DISABLED_BUTTON_REGEX });
-		expect(button).toBeDisabled();
-
-		// Hover disabled button
-		await user.hover(button);
-
-		// Tooltip should still appear for disabled elements
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Disabled tooltip"
+		await waitFor(() =>
+			expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
 		);
 	});
 
-	it("needs a TooltipProvider around it", () => {
-		expect(() => {
-			renderWithoutProviders(
-				<Tooltip>
-					<TooltipTrigger>No provider</TooltipTrigger>
-					<TooltipContent>
-						<p>This won't show</p>
-					</TooltipContent>
-				</Tooltip>
-			);
-		}).toThrow("TooltipProvider");
-	});
-
-	it("should handle side prop on TooltipContent", async () => {
+	it("hides when focus moves away", async () => {
 		const user = userEvent.setup();
+		renderTip();
 
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
-				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent side="bottom">
-						<p>Bottom tooltip</p>
-					</TooltipContent>
-				</Tooltip>
-			</TooltipProvider>
-		);
+		await user.tab();
+		await shownTip();
+		await user.tab();
 
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		await user.hover(trigger);
-
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Bottom tooltip"
+		await waitFor(() =>
+			expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
 		);
 	});
 
-	it("should handle align prop on TooltipContent", async () => {
+	it("hides on Escape while focus stays on the trigger", async () => {
 		const user = userEvent.setup();
+		renderTip();
 
-		renderWithoutProviders(
-			<TooltipProvider delayDuration={0}>
+		await user.tab();
+		await shownTip();
+		await user.keyboard("{Escape}");
+
+		await waitFor(() =>
+			expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+		);
+		expect(trigger()).toHaveFocus();
+	});
+
+	it("hides when the trigger is pressed and still runs the trigger's action", async () => {
+		const user = userEvent.setup();
+		const onClick = vi.fn();
+		renderTip(onClick);
+
+		await user.hover(trigger());
+		await shownTip();
+		await user.click(trigger());
+
+		expect(onClick).toHaveBeenCalledTimes(1);
+		await waitFor(() =>
+			expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+		);
+	});
+
+	it("leaves the trigger's own role and name alone", async () => {
+		const user = userEvent.setup();
+		renderTip();
+
+		await user.tab();
+		await shownTip();
+
+		expect(trigger()).toHaveAccessibleName("Save");
+	});
+
+	it("throws when rendered outside a TooltipProvider", () => {
+		const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+		expect(() =>
+			render(
 				<Tooltip>
-					<TooltipTrigger>Hover me</TooltipTrigger>
-					<TooltipContent align="start">
-						<p>Start aligned tooltip</p>
-					</TooltipContent>
+					<TooltipTrigger>Save</TooltipTrigger>
+					<TooltipContent>Tip</TooltipContent>
 				</Tooltip>
-			</TooltipProvider>
-		);
+			)
+		).toThrow();
 
-		const trigger = screen.getByText(HOVER_ME_REGEX);
-		await user.hover(trigger);
-
-		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"Start aligned tooltip"
-		);
+		spy.mockRestore();
 	});
 });

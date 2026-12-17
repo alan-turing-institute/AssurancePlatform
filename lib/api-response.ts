@@ -297,6 +297,12 @@ const ERROR_MAPPINGS: Array<{
 		pattern: /^A batch can change an element only once/,
 		factory: () => validationError(""),
 	},
+	// A create in a batch that would bring an element back as another type
+	// than the one it has: a validation failure (400).
+	{
+		pattern: /^Element .* cannot be brought back as a different type: /,
+		factory: () => validationError(""),
+	},
 	// A move that would put an element beneath itself, directly or through
 	// other moves: the batch's "Circular reference detected" refusal, and the
 	// single-element edit, move and attach refusals. A validation failure

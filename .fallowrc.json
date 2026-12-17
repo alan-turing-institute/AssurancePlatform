@@ -1,5 +1,6 @@
 {
   "ignorePatterns": [
+    "components/ui-next/**",
     "src/generated/**",
     "content/**",
     "docs/**",
@@ -37,6 +38,9 @@
     "e2e/**"
   ],
   "ignoreDependencies": [
+    "@base-ui/react",
+    "cn",
+    "shadcn",
     "tailwindcss",
     "sharp",
     "@tailwindcss/typography",
