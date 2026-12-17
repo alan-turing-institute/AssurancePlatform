@@ -124,7 +124,9 @@ describe("Undo of a batch command", () => {
 		await act(() => result.current.undo());
 
 		expect(toasts.toastError).toHaveBeenCalledWith(
-			expect.stringContaining("Undo failed")
+			expect.stringContaining(
+				"Undo could not be confirmed: the connection or the server failed. The step is still on the list, so you can try again."
+			)
 		);
 		expect(stacks()).toEqual({ undo: 1, redo: 0 });
 	});

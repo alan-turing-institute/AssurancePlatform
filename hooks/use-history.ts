@@ -14,6 +14,38 @@ import type { HistoryEntry } from "@/types/history";
 
 const log = logger.child({ component: "use-history" });
 
+/** Refusals that may pass on another try: not signed in, timed out, rate limited. */
+const KEPT_STATUSES: ReadonlySet<number> = new Set([401, 408, 429]);
+
+/** What the person is told when a step stays on its list. */
+function keptMessage(action: "Undo" | "Redo", status: number | undefined) {
+	const cause =
+		status === 401
+			? "you need to sign in again"
+			: "the connection or the server failed";
+	const retry =
+		status === 401
+			? "so you can try again after signing in"
+			: "so you can try again";
+	return `${action} could not be confirmed: ${cause}. The step is still on the list, ${retry}.`;
+}
+
+/**
+ * What the person is told when a step is dropped. A missing or conflicting
+ * element is explained in plain words, without the element's id; any other
+ * refusal shows the server's own message.
+ */
+function droppedMessage(
+	action: "Undo" | "Redo",
+	error: HistoryRequestError
+): string {
+	if (error.status === 404 || error.status === 409) {
+		const verb = action === "Undo" ? "undone" : "redone";
+		return `This step can no longer be ${verb}: something it depends on has been changed or removed since.`;
+	}
+	return `${action} failed: ${error.message}`;
+}
+
 /**
  * Hook for managing undo/redo operations in the diagram editor.
  *
@@ -56,10 +88,12 @@ export function useHistory() {
 	}, [assuranceCase?.id, setAssuranceCase]);
 
 	/**
-	 * Tells the person an undo or redo failed. A refusal by the server means the
-	 * step cannot be applied as recorded: the reason is shown, the case is read
-	 * again and the step is dropped. A lost connection or a failure on the
-	 * server's side may pass, so the step goes back on the list it came from.
+	 * Tells the person an undo or redo failed. A lost connection, a sign-in that
+	 * has lapsed, a timeout, a rate limit or a failure on the server's side may
+	 * pass, so the step goes back on the list it came from. Any other refusal
+	 * means the step cannot be applied as recorded: the case is read again and
+	 * the step is dropped. A missing or conflicting element is explained in
+	 * plain words; any other refusal shows the server's own message.
 	 */
 	const reportFailure = useCallback(
 		async (
@@ -68,19 +102,24 @@ export function useHistory() {
 			entry: HistoryEntry | undefined,
 			putBack: (entry: HistoryEntry) => void
 		) => {
-			const refused =
-				error instanceof HistoryRequestError && error.status < 500;
-			if (refused) {
-				toastError(`${action} failed: ${error.message}`);
-				await refetchCase();
+			if (
+				!(error instanceof HistoryRequestError) ||
+				KEPT_STATUSES.has(error.status) ||
+				error.status >= 500
+			) {
+				if (entry) {
+					putBack(entry);
+				}
+				toastError(
+					keptMessage(
+						action,
+						error instanceof HistoryRequestError ? error.status : undefined
+					)
+				);
 				return;
 			}
-			if (entry) {
-				putBack(entry);
-			}
-			toastError(
-				`${action} failed: the change could not be reached. Try again.`
-			);
+			toastError(droppedMessage(action, error));
+			await refetchCase();
 		},
 		[refetchCase]
 	);

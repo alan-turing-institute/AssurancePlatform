@@ -8,8 +8,15 @@
  * case writes that row again instead of inserting a new one.
  */
 
+import { parseContextEntries } from "@/lib/case/defined-terms";
 import type { CreateElementData, ElementChange } from "@/lib/case/tree-diff";
 import { prisma } from "@/lib/prisma";
+import { isUniqueConstraintError } from "@/lib/prisma-errors";
+import {
+	type ContextEntry,
+	isNamedContextEntry,
+} from "@/lib/schemas/context-entry";
+import { checkContextEntriesForCase } from "@/lib/services/context-entry-rules";
 import { nullifyDanglingCitations } from "@/lib/services/element-service";
 import {
 	getDescendantIdsForRoots,
@@ -18,13 +25,57 @@ import {
 import type { Prisma } from "@/src/generated/prisma";
 
 type CreateChange = ElementChange & { type: "create" };
+type UpdateChange = ElementChange & { type: "update" };
 type DeleteChange = ElementChange & { type: "delete" };
 
 /**
- * Thrown inside the batch's transaction when fewer elements were found live
- * than the batch lists for deletion: another change to the case removed some
- * of them after the batch was checked. Nothing is written, and the answer is
- * the same conflict as for any other change that got in first.
+ * Thrown inside the batch's transaction when a create's id is already used by
+ * an element, in this case or another. The message never says which case. It
+ * is safe to show, and the answer is a conflict. Nothing is written.
+ */
+class IdInUseError extends Error {
+	constructor(elementId: string) {
+		super(`The id ${elementId} is already in use`);
+	}
+}
+
+/**
+ * Thrown inside the batch's transaction when a create would bring an element
+ * back as another type. Its message names the element and is safe to show.
+ * Nothing is written.
+ */
+class ElementTypeChangeError extends Error {
+	constructor(label: string) {
+		super(
+			`Element ${label} cannot be brought back as a different type: its type cannot change`
+		);
+	}
+}
+
+/**
+ * What a caller is told when the batch ended on one of the refusals above: the
+ * id in use is a conflict, a type change a validation failure. Any other error
+ * gives `undefined`.
+ */
+export function restoreRefusal(
+	error: unknown
+): { error: string; conflictDetected?: boolean } | undefined {
+	if (error instanceof IdInUseError) {
+		return { error: error.message, conflictDetected: true };
+	}
+	if (error instanceof ElementTypeChangeError) {
+		return { error: error.message };
+	}
+	return undefined;
+}
+
+/**
+ * Thrown inside the batch's transaction when the elements it was checked
+ * against are no longer as they were: fewer elements were found live than the
+ * batch lists for deletion, or the status or referenced case of an element
+ * being brought back differs from what the checks read. Another change to the
+ * case got in after the checks. Nothing is written, and the answer is the same
+ * conflict as for any other change that got in first.
  */
 export class ListedElementsMissingError extends Error {
 	constructor() {
@@ -37,16 +88,17 @@ export class ListedElementsMissingError extends Error {
  * by `userId`. Elements already marked beneath them keep their own marks.
  * Every listed element must be found live: if fewer are, the batch is rolled
  * back rather than deleting less than it was asked to. Citations of the marked
- * elements are cleared and flagged, as the diagram's delete does.
+ * elements are cleared and flagged, as the diagram's delete does. Returns the
+ * ids of the elements it was asked to mark and those beneath them.
  */
 export async function markDeleted(
 	tx: TxClient,
 	caseId: string,
 	userId: string,
 	deletes: DeleteChange[]
-): Promise<void> {
+): Promise<string[]> {
 	if (deletes.length === 0) {
-		return;
+		return [];
 	}
 	const listed = deletes.map((change) => change.elementId);
 	const live = await tx.assuranceElement.findMany({
@@ -69,14 +121,69 @@ export async function markDeleted(
 		data: { deletedAt: new Date(), deletedById: userId },
 	});
 	await nullifyDanglingCitations(tx, ids);
+	return ids;
+}
+
+/**
+ * Takes off each row the batch marked as deleted every named context entry
+ * whose id the batch's creates or updates put on another element, so an entry
+ * id is stored once while the batch's result stands. The row's other entries
+ * stay. An Undo writes the whole element again, so the entry returns with it.
+ */
+export async function takeMovedEntriesOff(
+	tx: TxClient,
+	markedIds: string[],
+	creates: CreateChange[],
+	updates: UpdateChange[]
+): Promise<void> {
+	const carrierOf = new Map<string, string>();
+	for (const change of [...creates, ...updates]) {
+		for (const entry of change.data.context ?? []) {
+			if (isNamedContextEntry(entry)) {
+				carrierOf.set(entry.id, change.elementId);
+			}
+		}
+	}
+	if (carrierOf.size === 0 || markedIds.length === 0) {
+		return;
+	}
+	const rows = await tx.assuranceElement.findMany({
+		where: { id: { in: markedIds } },
+		select: { id: true, context: true },
+	});
+	for (const row of rows) {
+		const entries = parseContextEntries(row.context);
+		const kept = entries.filter(
+			(entry) =>
+				!isNamedContextEntry(entry) ||
+				(carrierOf.get(entry.id) ?? row.id) === row.id
+		);
+		if (kept.length < entries.length) {
+			await tx.assuranceElement.update({
+				where: { id: row.id },
+				data: { context: kept },
+			});
+		}
+	}
 }
 
 /** What a stored element holds that decides how a create of its id is checked and written. */
 export interface StoredForCreate {
 	assertionStatus: string | null;
+	elementType: string;
 	id: string;
 	moduleReferenceId: string | null;
+	name: string | null;
 }
+
+/** The columns read for `StoredForCreate`. */
+const STORED_FOR_CREATE = {
+	id: true,
+	assertionStatus: true,
+	elementType: true,
+	moduleReferenceId: true,
+	name: true,
+} as const;
 
 /**
  * The elements of this case whose ids the batch's creates use and that the
@@ -101,7 +208,7 @@ export async function readStoredForCreates(
 				{ id: { in: deletes.map((change) => change.elementId) } },
 			],
 		},
-		select: { id: true, assertionStatus: true, moduleReferenceId: true },
+		select: STORED_FOR_CREATE,
 	});
 	return new Map(rows.map((row) => [row.id, row]));
 }
@@ -141,11 +248,18 @@ export function creatingNewDeclarations(
 	});
 }
 
-/** The marked elements of the case that a batch's creates bring back, by id. */
+/**
+ * The marked elements of the case that a batch's creates bring back, by id.
+ * Each element the checks before the transaction read (`before`) must be found
+ * marked here with the same status and referenced case: otherwise another
+ * change got in after the checks, and the batch ends. Elements the checks did
+ * not read were held to the stricter check for new ones.
+ */
 export async function findMarkedForCreates(
 	tx: TxClient,
 	caseId: string,
-	creates: CreateChange[]
+	creates: CreateChange[],
+	before: Map<string, StoredForCreate>
 ): Promise<Map<string, StoredForCreate>> {
 	if (creates.length === 0) {
 		return new Map();
@@ -156,9 +270,21 @@ export async function findMarkedForCreates(
 			deletedAt: { not: null },
 			id: { in: creates.map((change) => change.elementId) },
 		},
-		select: { id: true, assertionStatus: true, moduleReferenceId: true },
+		select: STORED_FOR_CREATE,
 	});
-	return new Map(rows.map((row) => [row.id, row]));
+	const now = new Map(rows.map((row) => [row.id, row]));
+	for (const [id, row] of before) {
+		const current = now.get(id);
+		if (
+			!current ||
+			statusOrDefault(current.assertionStatus) !==
+				statusOrDefault(row.assertionStatus) ||
+			current.moduleReferenceId !== row.moduleReferenceId
+		) {
+			throw new ListedElementsMissingError();
+		}
+	}
+	return now;
 }
 
 /**
@@ -181,30 +307,39 @@ function restoredData(
 	};
 }
 
+/** What each field a restore always writes holds when the create leaves it out. */
+const EMPTY_VALUES = {
+	name: null,
+	inSandbox: false,
+	parentId: null,
+	role: null,
+	assertionStatus: null,
+	assumption: null,
+	justification: null,
+	context: [],
+	url: null,
+	level: null,
+	moduleReferenceId: null,
+	moduleEmbedType: null,
+	modulePublicSummary: null,
+	isDefeater: false,
+	defeatsElementId: null,
+	isPlaceholder: false,
+} as const;
+
 /** The fields a restore always writes, each empty when the create leaves it out. */
 function writtenFields(
 	data: Prisma.AssuranceElementUncheckedCreateInput
 ): Prisma.AssuranceElementUncheckedUpdateInput {
-	return {
+	const given: Record<string, unknown> = { ...data };
+	const written: Record<string, unknown> = {
 		elementType: data.elementType,
-		name: data.name ?? null,
 		description: data.description,
-		inSandbox: data.inSandbox ?? false,
-		parentId: data.parentId ?? null,
-		role: data.role ?? null,
-		assertionStatus: data.assertionStatus ?? null,
-		assumption: data.assumption ?? null,
-		justification: data.justification ?? null,
-		context: data.context ?? [],
-		url: data.url ?? null,
-		level: data.level ?? null,
-		moduleReferenceId: data.moduleReferenceId ?? null,
-		moduleEmbedType: data.moduleEmbedType ?? null,
-		modulePublicSummary: data.modulePublicSummary ?? null,
-		isDefeater: data.isDefeater ?? false,
-		defeatsElementId: data.defeatsElementId ?? null,
-		isPlaceholder: data.isPlaceholder ?? false,
 	};
+	for (const [field, empty] of Object.entries(EMPTY_VALUES)) {
+		written[field] = given[field] ?? empty;
+	}
+	return written as Prisma.AssuranceElementUncheckedUpdateInput;
 }
 
 /**
@@ -239,11 +374,64 @@ export async function writeCreated(
 	stored: StoredForCreate | undefined
 ): Promise<void> {
 	if (stored) {
+		if (stored.elementType !== data.elementType) {
+			throw new ElementTypeChangeError(stored.name ?? stored.id);
+		}
 		await tx.assuranceElement.update({
 			where: { id: stored.id },
 			data: restoredData(data, stored),
 		});
 		return;
 	}
-	await tx.assuranceElement.create({ data });
+	try {
+		await tx.assuranceElement.create({ data });
+	} catch (error) {
+		// The element table's only unique column is its id.
+		if (isUniqueConstraintError(error)) {
+			throw new IdInUseError(String(data.id));
+		}
+		throw error;
+	}
+}
+
+/**
+ * Named context entries: every element's names unique, and every id used once
+ * in the case, judged on the state the case will be in after the whole batch.
+ * A batch that deletes an element (or removes an entry) and creates the same
+ * entry again therefore passes. A batch that carries no named entry cannot add
+ * a clash, so it does not read the case's context at all.
+ */
+export async function validateContextEntries(
+	caseId: string,
+	creates: CreateChange[],
+	updates: UpdateChange[],
+	deletes: DeleteChange[]
+): Promise<string | null> {
+	const carriesNamedEntry = [...creates, ...updates].some((change) =>
+		(change.data.context ?? []).some(isNamedContextEntry)
+	);
+	if (!carriesNamedEntry) {
+		return null;
+	}
+	// Every element of the case, including those in the bin, whose entries
+	// would come back on a restore.
+	const rows = await prisma.assuranceElement.findMany({
+		where: { caseId },
+		select: { id: true, context: true },
+	});
+	const finalContext = new Map<string, ContextEntry[]>(
+		rows.map((row) => [row.id, parseContextEntries(row.context)])
+	);
+	for (const change of deletes) {
+		finalContext.delete(change.elementId);
+	}
+	for (const change of creates) {
+		finalContext.set(change.elementId, change.data.context ?? []);
+	}
+	for (const change of updates) {
+		if (change.data.context !== undefined) {
+			finalContext.set(change.elementId, change.data.context);
+		}
+	}
+	return checkContextEntriesForCase(finalContext.values()) ?? null;
 }

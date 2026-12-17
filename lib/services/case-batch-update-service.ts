@@ -5,7 +5,6 @@
  * Used by the JSON editor to apply multiple changes in a single transaction.
  */
 
-import { parseContextEntries } from "@/lib/case/defined-terms";
 import {
 	type PatternMarkerChanges,
 	patternMarkersForEdit,
@@ -24,10 +23,6 @@ import {
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { isWriteConflict } from "@/lib/prisma-errors";
-import {
-	type ContextEntry,
-	isNamedContextEntry,
-} from "@/lib/schemas/context-entry";
 import { validateElementName } from "@/lib/schemas/element-validation";
 import {
 	creatingNewDeclarations,
@@ -35,9 +30,12 @@ import {
 	ListedElementsMissingError,
 	markDeleted,
 	readStoredForCreates,
+	restoreRefusal,
+	type StoredForCreate,
+	takeMovedEntriesOff,
+	validateContextEntries,
 	writeCreated,
 } from "@/lib/services/case-batch-restore";
-import { checkContextEntriesForCase } from "@/lib/services/context-entry-rules";
 import {
 	calculateLevelFromParentChain,
 	EVIDENCE_PARENT_CHANGE_ERROR,
@@ -389,48 +387,6 @@ type TransactionClient = TransactionCallback extends (
 ) => Promise<unknown>
 	? T
 	: never;
-
-/**
- * Named context entries: every element's names unique, and every id used once
- * in the case, judged on the state the case will be in after the whole batch.
- * A batch that deletes an element (or removes an entry) and creates the same
- * entry again therefore passes. A batch that carries no named entry cannot add
- * a clash, so it does not read the case's context at all.
- */
-async function validateContextEntries(
-	caseId: string,
-	creates: CreateChange[],
-	updates: UpdateChange[],
-	deletes: DeleteChange[]
-): Promise<string | null> {
-	const carriesNamedEntry = [...creates, ...updates].some((change) =>
-		(change.data.context ?? []).some(isNamedContextEntry)
-	);
-	if (!carriesNamedEntry) {
-		return null;
-	}
-	// Every element of the case, including those in the bin, whose entries
-	// would come back on a restore.
-	const rows = await prisma.assuranceElement.findMany({
-		where: { caseId },
-		select: { id: true, context: true },
-	});
-	const finalContext = new Map<string, ContextEntry[]>(
-		rows.map((row) => [row.id, parseContextEntries(row.context)])
-	);
-	for (const change of deletes) {
-		finalContext.delete(change.elementId);
-	}
-	for (const change of creates) {
-		finalContext.set(change.elementId, change.data.context ?? []);
-	}
-	for (const change of updates) {
-		if (change.data.context !== undefined) {
-			finalContext.set(change.elementId, change.data.context);
-		}
-	}
-	return checkContextEntriesForCase(finalContext.values()) ?? null;
-}
 
 /** A goal as it is stored, before a batch changes it. */
 interface StoredGoal {
@@ -1329,12 +1285,13 @@ async function applyCreates(
 	tx: TransactionClient,
 	creates: CreateChange[],
 	caseId: string,
-	userId: string
+	userId: string,
+	storedBefore: Map<string, StoredForCreate>
 ): Promise<void> {
 	const createMap = new Map(creates.map((c) => [c.elementId, c]));
 	const created = new Set<string>();
 	// A create of an element marked as deleted writes that element again.
-	const marked = await findMarkedForCreates(tx, caseId, creates);
+	const marked = await findMarkedForCreates(tx, caseId, creates, storedBefore);
 	// Levels of elements created earlier in this same call, keyed by
 	// elementId — populated as createOne runs (parent-before-child order is
 	// required by the self-referencing FK, so creates stay per-row writes).
@@ -2061,10 +2018,8 @@ export async function applyBatchUpdate(
 	// case-level EDIT access alone isn't a sufficient gate.
 	// A create that brings an element back with the status or referenced case it
 	// already holds declares nothing new.
-	const declared = creatingNewDeclarations(
-		creates,
-		await readStoredForCreates(caseId, creates, deletes)
-	);
+	const storedBefore = await readStoredForCreates(caseId, creates, deletes);
+	const declared = creatingNewDeclarations(creates, storedBefore);
 	const assertionStatusError = await validateAssertionStatusChanges(
 		userId,
 		declared,
@@ -2121,8 +2076,9 @@ export async function applyBatchUpdate(
 			await applyUnlinkEvidence(tx, unlinks);
 			await detachMovedElementsFromDeletes(tx, caseId, updates, deletes);
 			await flagDefeatsOfDeletes(tx, caseId, updates, deletes);
-			await markDeleted(tx, caseId, userId, deletes);
-			await applyCreates(tx, creates, caseId, userId);
+			const marks = await markDeleted(tx, caseId, userId, deletes);
+			await takeMovedEntriesOff(tx, marks, creates, updates);
+			await applyCreates(tx, creates, caseId, userId, storedBefore);
 			await applyUpdates(tx, caseId, updates);
 			await assertNoParentLoop(tx, updates);
 			await applyLinkEvidence(tx, links);
@@ -2150,6 +2106,10 @@ export async function applyBatchUpdate(
 			// elements this one was to delete. Nothing was written.
 			log.warn("Batch update ended by a write conflict", { error });
 			return { error: CASE_MODIFIED, conflictDetected: true };
+		}
+		const refusal = restoreRefusal(error);
+		if (refusal) {
+			return refusal;
 		}
 		log.error("Batch update failed", { error });
 		return { error: shownMessage(error) };

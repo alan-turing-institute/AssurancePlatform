@@ -84,7 +84,11 @@ describe("an editor of one case and a deleted element of another", () => {
 		expect(intoOwnCase.status).not.toBe(200);
 		expect(intoVictimCase.status).toBe(403);
 		expect(asUpdate.status).not.toBe(200);
-		expect(intoOwnCase).toEqual(liveOne);
+		// The answers are the same words; each names the id the create used.
+		expect(intoOwnCase.status).toBe(liveOne.status);
+		expect(JSON.stringify(intoOwnCase.body)).toBe(
+			JSON.stringify(liveOne.body).replace(victim.second.id, victim.deleted.id)
+		);
 		expect(JSON.stringify(intoOwnCase.body)).not.toContain(victim.kase.id);
 		expect(await stored(victim.deleted.id)).toEqual(victim.deleted);
 		expect(await stored(victim.second.id)).toEqual(victim.second);
