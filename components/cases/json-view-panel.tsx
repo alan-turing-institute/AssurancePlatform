@@ -27,28 +27,23 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useJsonValidation } from "@/hooks/use-json-validation";
 import { useReturnFocus } from "@/hooks/use-return-focus";
 import { fetchAndRefreshCase } from "@/lib/case";
-import { writingClearsPlaceholder } from "@/lib/case/placeholders";
+import { buildJsonEditHistory } from "@/lib/case/json-edit-history";
 import {
 	computeTreeDiff,
 	type ElementChange,
 	type TreeDiffResult,
 } from "@/lib/case/tree-diff";
-import type {
-	CaseExportNested,
-	CaseKind,
-	TreeNode,
-} from "@/lib/schemas/case-export";
+import type { CaseExportNested } from "@/lib/schemas/case-export";
 // The generated build artefact (ADR 0004 D1) — imported by path, not content:
 // a parallel change regenerates this file from CaseExportNestedSchema via
 // zod's z.toJSONSchema(). codemirror-json-schema drives inline hints only;
 // Apply always re-validates with the Zod schema above, unchanged.
 import rawCaseExportJsonSchema from "@/lib/schemas/json-schema-v1.1.json";
-import { createSnapshot } from "@/lib/services/history-service";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import useHistoryStore from "@/store/history-store";
 import useStore from "@/store/store";
-import type { HistoryCommand, HistoryEntry } from "@/types/history";
+import type { HistoryEntry } from "@/types/history";
 import { JsonEditorToolbar } from "./json-editor-toolbar";
 
 // TS widens JSON module imports to generic `string`/`object` types, so the
@@ -156,158 +151,14 @@ function handleBatchResult(
 }
 
 /**
- * Flattens a tree structure into a map of id -> node for lookup
+ * Handle post-apply sync: refetch case data, then record the edit in the
+ * history from the case as the server now holds it. When that cannot be read
+ * back, nothing is recorded and the person is told the edit cannot be undone.
  */
-function flattenTree(node: TreeNode, map: Map<string, TreeNode>): void {
-	map.set(node.id, node);
-	for (const child of node.children) {
-		flattenTree(child, map);
-	}
-}
-
-/**
- * Creates a snapshot from a TreeNode for history recording. The marker is
- * always written out (an export leaves it out of an element that is not a
- * placeholder), so undoing an edit switches it back off as well as on.
- */
-function snapshotFromNode(
-	node: TreeNode,
-	isPlaceholder = node.isPlaceholder === true
-): ReturnType<typeof createSnapshot> {
-	return createSnapshot({
-		id: node.id,
-		type: node.type,
-		name: node.name,
-		description: node.description,
-		assumption: node.assumption,
-		justification: node.justification,
-		context: node.context,
-		URL: node.url,
-		inSandbox: node.inSandbox,
-		isPlaceholder,
-		placeholderHint: node.placeholderHint,
-	});
-}
-
-/**
- * The marker an update leaves on an element, as the server will. A marker the
- * edit changes itself is kept as the document has it. Otherwise writing the
- * description takes it off in a case, and a pattern keeps whatever the
- * document says.
- */
-function markerAfterUpdate(
-	kind: CaseKind,
-	change: Extract<ElementChange, { type: "update" }>,
-	beforeNode: TreeNode,
-	afterNode: TreeNode
-): boolean {
-	if (
-		change.data.isPlaceholder === undefined &&
-		writingClearsPlaceholder(
-			kind,
-			beforeNode.description,
-			afterNode.description.trim()
-		)
-	) {
-		return false;
-	}
-	return afterNode.isPlaceholder === true;
-}
-
-/**
- * Processes a single change into a history command
- */
-function processChangeToCommand(
-	change: ElementChange,
-	kind: CaseKind,
-	beforeMap: Map<string, TreeNode>,
-	afterMap: Map<string, TreeNode>
-): HistoryCommand | null {
-	// Skip evidence link/unlink operations for history
-	if (change.type === "link_evidence" || change.type === "unlink_evidence") {
-		return null;
-	}
-
-	if (change.type === "create") {
-		const afterNode = afterMap.get(change.elementId);
-		if (!afterNode) {
-			return null;
-		}
-		return {
-			type: "create",
-			elementId: change.elementId,
-			elementType: change.data.type,
-			before: null,
-			after: snapshotFromNode(afterNode),
-		};
-	}
-
-	if (change.type === "update") {
-		const beforeNode = beforeMap.get(change.elementId);
-		const afterNode = afterMap.get(change.elementId);
-		if (!(beforeNode && afterNode)) {
-			return null;
-		}
-		return {
-			type: "update",
-			elementId: change.elementId,
-			elementType: beforeNode.type,
-			before: snapshotFromNode(beforeNode),
-			after: snapshotFromNode(
-				afterNode,
-				markerAfterUpdate(kind, change, beforeNode, afterNode)
-			),
-		};
-	}
-
-	if (change.type === "delete") {
-		const beforeNode = beforeMap.get(change.elementId);
-		if (!beforeNode) {
-			return null;
-		}
-		return {
-			type: "delete",
-			elementId: change.elementId,
-			elementType: beforeNode.type,
-			before: snapshotFromNode(beforeNode),
-			after: null,
-		};
-	}
-
-	return null;
-}
-
-/**
- * Converts JSON editor changes to history commands for undo/redo
- */
-function convertChangesToHistoryCommands(
-	changes: ElementChange[],
-	serverData: CaseExportNested,
-	editedData: CaseExportNested
-): HistoryCommand[] {
-	// Build lookup maps for before and after states
-	const beforeMap = new Map<string, TreeNode>();
-	const afterMap = new Map<string, TreeNode>();
-	flattenTree(serverData.tree, beforeMap);
-	flattenTree(editedData.tree, afterMap);
-
-	// The export leaves the kind out for an ordinary case.
-	const kind = serverData.case.kind ?? "CASE";
-
-	return changes
-		.map((change) => processChangeToCommand(change, kind, beforeMap, afterMap))
-		.filter((cmd): cmd is HistoryCommand => cmd !== null);
-}
-
-/**
- * Records history entry from JSON editor changes
- */
-/** Handle post-apply sync: record history and refetch case data */
 async function syncAfterApply(opts: {
 	result: BatchUpdateResult;
 	changes: ElementChange[];
 	serverData: CaseExportNested | null;
-	parsedData: CaseExportNested | null;
 	isUndoRedo: boolean;
 	recordOperation: (entry: HistoryEntry) => void;
 	caseId: string;
@@ -316,56 +167,37 @@ async function syncAfterApply(opts: {
 			? T
 			: never
 	) => void;
-	fetchJson: () => Promise<void>;
+	fetchJson: () => Promise<CaseExportNested | null>;
 }): Promise<void> {
-	const {
-		result,
-		changes,
-		serverData,
-		parsedData,
-		isUndoRedo,
-		recordOperation,
-		caseId,
-		setAssuranceCase,
-		fetchJson,
-	} = opts;
-
-	if (!isUndoRedo && serverData && parsedData && "data" in result) {
-		recordJsonEditorHistory(
-			changes,
-			serverData,
-			parsedData,
-			result.data.summary,
-			recordOperation
-		);
-	}
+	const { result, changes, serverData, isUndoRedo, caseId } = opts;
 
 	const updatedCase = await fetchAndRefreshCase(caseId);
 	if (updatedCase) {
-		setAssuranceCase(updatedCase);
+		opts.setAssuranceCase(updatedCase);
 	}
 
-	await fetchJson();
-}
-
-function recordJsonEditorHistory(
-	changes: ElementChange[],
-	serverData: CaseExportNested,
-	editedData: CaseExportNested,
-	summary: { created: number; updated: number; deleted: number },
-	recordOperation: (entry: HistoryEntry) => void
-): void {
-	const commands = convertChangesToHistoryCommands(
-		changes,
-		serverData,
-		editedData
-	);
-	if (commands.length > 0) {
-		recordOperation({
-			id: crypto.randomUUID(),
-			timestamp: Date.now(),
-			description: `JSON editor: ${summary.created} created, ${summary.updated} updated, ${summary.deleted} deleted`,
-			commands,
+	const readBack = await opts.fetchJson();
+	if (isUndoRedo || !serverData || !("data" in result)) {
+		return;
+	}
+	const { created, updated, deleted } = result.data.summary;
+	const entry = readBack
+		? buildJsonEditHistory({
+				applied: changes,
+				before: serverData,
+				after: readBack,
+				caseId,
+				description: `JSON editor: ${created} created, ${updated} updated, ${deleted} deleted`,
+			})
+		: null;
+	if (entry) {
+		opts.recordOperation(entry);
+	} else if (!readBack) {
+		toast({
+			variant: "destructive",
+			title: "This edit cannot be undone",
+			description:
+				"The case could not be read back after the edit, so Undo will not cover it.",
 		});
 	}
 }
@@ -480,9 +312,10 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 		[lintExtension, wrapEnabled]
 	);
 
-	const fetchJson = useCallback(async () => {
+	// Loads the case as JSON, and returns it (null when it could not be read).
+	const fetchJson = useCallback(async (): Promise<CaseExportNested | null> => {
 		if (!assuranceCase?.id) {
-			return;
+			return null;
 		}
 
 		setLoading(true);
@@ -498,7 +331,7 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 					title: "Failed to load JSON",
 					description: result.error,
 				});
-				return;
+				return null;
 			}
 
 			const formatted = formatJson(result.data);
@@ -509,6 +342,7 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 			});
 			setDraftContent(formatted);
 			setHasConflict(false);
+			return result.data;
 		} catch (error) {
 			toast({
 				variant: "destructive",
@@ -516,6 +350,7 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 				description:
 					error instanceof Error ? error.message : "An error occurred",
 			});
+			return null;
 		} finally {
 			setLoading(false);
 		}
@@ -659,7 +494,6 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 				result,
 				changes: diffResult.changes,
 				serverData: server.data,
-				parsedData: validation.parsedData,
 				isUndoRedo: isUndoRedoApplying,
 				recordOperation,
 				caseId,
@@ -685,7 +519,6 @@ const JsonViewPanel = ({ isOpen, onClose }: JsonViewPanelProps) => {
 		setAssuranceCase,
 		isUndoRedoApplying,
 		recordOperation,
-		validation.parsedData,
 	]);
 
 	const editorTheme = resolvedTheme === "dark" ? "dark" : "light";

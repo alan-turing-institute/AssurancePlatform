@@ -2,10 +2,15 @@
 
 import { useCallback } from "react";
 import { logger } from "@/lib/logger";
-import { applyRedo, applyUndo } from "@/lib/services/history-service";
+import {
+	applyRedo,
+	applyUndo,
+	HistoryRequestError,
+} from "@/lib/services/history-service";
 import { toastError, toastSuccess } from "@/lib/toast";
 import useHistoryStore from "@/store/history-store";
 import useStore from "@/store/store";
+import type { HistoryEntry } from "@/types/history";
 
 const log = logger.child({ component: "use-history" });
 
@@ -51,6 +56,36 @@ export function useHistory() {
 	}, [assuranceCase?.id, setAssuranceCase]);
 
 	/**
+	 * Tells the person an undo or redo failed. A refusal by the server means the
+	 * step cannot be applied as recorded: the reason is shown, the case is read
+	 * again and the step is dropped. A lost connection or a failure on the
+	 * server's side may pass, so the step goes back on the list it came from.
+	 */
+	const reportFailure = useCallback(
+		async (
+			action: "Undo" | "Redo",
+			error: unknown,
+			entry: HistoryEntry | undefined,
+			putBack: (entry: HistoryEntry) => void
+		) => {
+			const refused =
+				error instanceof HistoryRequestError && error.status < 500;
+			if (refused) {
+				toastError(`${action} failed: ${error.message}`);
+				await refetchCase();
+				return;
+			}
+			if (entry) {
+				putBack(entry);
+			}
+			toastError(
+				`${action} failed: the change could not be reached. Try again.`
+			);
+		},
+		[refetchCase]
+	);
+
+	/**
 	 * Undoes the last operation.
 	 */
 	const undo = useCallback(async () => {
@@ -59,11 +94,10 @@ export function useHistory() {
 		}
 
 		setIsApplying(true);
+		const entry = popUndo();
 
 		try {
-			const entry = popUndo();
 			if (!entry) {
-				setIsApplying(false);
 				return;
 			}
 
@@ -82,11 +116,19 @@ export function useHistory() {
 			toastSuccess(`Undid: ${entry.description}`);
 		} catch (error) {
 			log.error("Undo failed", { error });
-			toastError("Undo failed - element may have been modified");
+			await reportFailure("Undo", error, entry, pushUndo);
 		} finally {
 			setIsApplying(false);
 		}
-	}, [canUndo, popUndo, pushRedo, refetchCase, setIsApplying]);
+	}, [
+		canUndo,
+		popUndo,
+		pushRedo,
+		pushUndo,
+		refetchCase,
+		reportFailure,
+		setIsApplying,
+	]);
 
 	/**
 	 * Redoes the last undone operation.
@@ -97,11 +139,10 @@ export function useHistory() {
 		}
 
 		setIsApplying(true);
+		const entry = popRedo();
 
 		try {
-			const entry = popRedo();
 			if (!entry) {
-				setIsApplying(false);
 				return;
 			}
 
@@ -119,11 +160,19 @@ export function useHistory() {
 			toastSuccess(`Redid: ${entry.description}`);
 		} catch (error) {
 			log.error("Redo failed", { error });
-			toastError("Redo failed - element may have been modified");
+			await reportFailure("Redo", error, entry, pushRedo);
 		} finally {
 			setIsApplying(false);
 		}
-	}, [canRedo, popRedo, pushUndo, refetchCase, setIsApplying]);
+	}, [
+		canRedo,
+		popRedo,
+		pushRedo,
+		pushUndo,
+		refetchCase,
+		reportFailure,
+		setIsApplying,
+	]);
 
 	return {
 		undo,
