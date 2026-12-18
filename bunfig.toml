@@ -1,5 +1,5 @@
 [install]
 linker = "isolated"
 # Bun will not choose a version published under 7 days ago (in seconds).
-# It applies only when Bun resolves a version; versions already in the committed lock file install as locked.
+# It applies when Bun installs, adds or updates packages, not to `bun x`; versions already in the committed lock file install as locked.
 minimumReleaseAge = 604800
