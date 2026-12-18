@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Github } from "lucide-react";
+import { GitHubLogoIcon } from "@radix-ui/react-icons";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,7 +53,7 @@ function GitHubConnectPrompt() {
 				}}
 				variant="outline"
 			>
-				<Github className="mr-2 h-4 w-4" />
+				<GitHubLogoIcon aria-hidden="true" className="mr-2 h-4 w-4" />
 				Connect GitHub
 			</Button>
 		</div>

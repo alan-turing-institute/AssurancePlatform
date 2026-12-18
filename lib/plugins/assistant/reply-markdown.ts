@@ -7,7 +7,7 @@ import { LINK_SAFETY } from "@/lib/plugins/assistant/link-confirmation";
 
 type RehypePlugin = NonNullable<StreamdownProps["rehypePlugins"]>[number];
 
-/** The link protocols the sanitiser lets through; the hardening step below allows the same three. */
+/** The link protocols the sanitiser lets through. The hardening step below also allows irc, ircs and xmpp; only the sanitiser in front removes them. */
 const LINK_PROTOCOLS = ["http", "https", "mailto"];
 
 /** How many levels of nesting a reply may draw. Real text stays far below this. */
@@ -100,6 +100,7 @@ export const REPLY_MARKDOWN_PROPS: Pick<
 				allowedImagePrefixes: [],
 				allowedProtocols: ["http:", "https:", "mailto:"],
 				allowDataImages: false,
+				allowBlob: false,
 				imageBlockPolicy: BlockPolicy.textOnly,
 				linkBlockPolicy: BlockPolicy.textOnly,
 			},

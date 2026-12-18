@@ -90,6 +90,17 @@ describe("links in a reply", () => {
 		expect(container.querySelector("a")).toBeNull();
 		expect(container).toHaveTextContent("the link");
 	});
+
+	it.each([
+		["protocol-relative", "//evil.example.org/x"],
+		["user name and password", "https://user:pass@example.com/"],
+	])("shows a link with a %s address as plain text", (_kind, address) => {
+		const { container } = drawReply(`See [the link](${address}) now`);
+
+		expect(screen.queryByRole("button", { name: "the link" })).toBeNull();
+		expect(container.querySelector("a")).toBeNull();
+		expect(container).toHaveTextContent("the link");
+	});
 });
 
 describe("images in a reply", () => {

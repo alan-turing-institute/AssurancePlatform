@@ -24,8 +24,7 @@ import type { RateLimitCheckResult } from "@/lib/services/rate-limit-service";
 
 const log = logger.child({ component: "auth-config" });
 
-// quiet: true silences dotenv's promotional "tip" lines on stdout (third-
-// party product ads in a Turing-published tool's logs) — dotenv >=17.
+// quiet: true silences the line dotenv prints each time it loads the file.
 dotenv.config({ quiet: true }); // Explicitly load environment variables
 
 /**
