@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -6,16 +7,22 @@ import {
 	OPEN_IN_BUTTON_CLASS,
 } from "./configuration";
 
-/** The folder of the installed @scalar/api-reference package. */
+/**
+ * The dist folder of the @scalar/api-reference copy the app loads: the one
+ * that @scalar/api-reference-react, which the app imports, resolves.
+ */
 function scalarDist(): string {
-	const store = path.join(process.cwd(), "node_modules/.bun");
-	const entry = fs
-		.readdirSync(store)
-		.find((name) => name.startsWith("@scalar+api-reference@"));
-	if (!entry) {
-		throw new Error("@scalar/api-reference is not installed");
+	try {
+		const fromApp = createRequire(import.meta.url);
+		const reactEntry = fromApp.resolve("@scalar/api-reference-react");
+		const fromReact = createRequire(reactEntry);
+		return path.dirname(fromReact.resolve("@scalar/api-reference"));
+	} catch (error) {
+		throw new Error(
+			"@scalar/api-reference cannot be resolved through @scalar/api-reference-react",
+			{ cause: error }
+		);
 	}
-	return path.join(store, entry, "node_modules/@scalar/api-reference/dist");
 }
 
 describe("api reference configuration", () => {
