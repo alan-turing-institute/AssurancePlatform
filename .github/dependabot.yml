@@ -5,6 +5,8 @@ updates:
     target-branch: "staging"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
