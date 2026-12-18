@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectNoTooltips } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { CASE_URL_PATTERN } from "./helpers/constants";
 import { DashboardPage } from "./pages/dashboard-page";
@@ -61,9 +62,12 @@ async function closeWithEscape(page: Page, { pause = false } = {}) {
 		await page.waitForTimeout(READING_PAUSE_MS);
 	}
 	await page.keyboard.press("Escape");
-	// A tooltip on the focused control may take the first Escape.
-	await page.waitForTimeout(300);
-	if (await dialog.isVisible()) {
+	// A tooltip on the focused control may take the first Escape. It stays
+	// mounted until its exit animation ends; once it has gone, press a second
+	// Escape only if the dialog is still open. A dialog the first Escape closed
+	// keeps data-state="closed" while it fades out.
+	await expectNoTooltips(page);
+	if (await dialog.and(page.locator('[data-state="open"]')).isVisible()) {
 		await page.keyboard.press("Escape");
 	}
 	await expect(dialog).toBeHidden();

@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectNoTooltips } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { CASE_URL_PATTERN } from "./helpers/constants";
 import { CaseEditorPage } from "./pages/case-editor-page";
@@ -103,6 +104,7 @@ async function escapeClosesOnlyTheList(
 ): Promise<void> {
 	const before = await textAndCaret(editor.content);
 	expect(before.caret).toBeGreaterThan(0);
+	await expectNoTooltips(page);
 	await page.keyboard.press("Escape");
 	await expect(editor.list).toBeHidden();
 	await expect(editor.dialog).toBeVisible();
@@ -202,6 +204,7 @@ test.describe("JSON editor — Escape with the completion list open", () => {
 		const second = await openJsonEditor(page, caseEditor);
 		await second.content.click();
 		await expect(second.list).toBeHidden();
+		await expectNoTooltips(page);
 		await page.keyboard.press("Escape");
 		await expect(second.dialog).toBeHidden();
 

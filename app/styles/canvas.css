@@ -1,0 +1,193 @@
+/* ========================================================================
+   React Flow Custom Styles (Curriculum Documentation)
+   ======================================================================== */
+
+/* ========================================================================
+   Light Mode - React Flow Variables
+   ======================================================================== */
+:root {
+	--rf-background: var(--muted);
+	--rf-background-pattern: color-mix(
+		in oklch,
+		var(--foreground) 10%,
+		transparent
+	);
+	--rf-node-bg: var(--card);
+	--rf-node-bg-hover: var(--card);
+	--rf-node-border: var(--border);
+	--rf-node-border-hover: color-mix(
+		in oklch,
+		var(--foreground) 25%,
+		transparent
+	);
+	--rf-text: var(--foreground);
+	--rf-text-secondary: var(--muted-foreground);
+	--rf-text-tertiary: color-mix(
+		in oklch,
+		var(--muted-foreground) 70%,
+		transparent
+	);
+	/* Edge colours use semantic tokens */
+	--rf-edge-stroke: color-mix(in oklch, var(--foreground) 30%, transparent);
+	--rf-edge-stroke-selected: color-mix(in oklch, var(--info) 90%, transparent);
+	--rf-edge-stroke-animated: color-mix(
+		in oklch,
+		var(--node-strategy) 70%,
+		transparent
+	);
+	--rf-controls-bg: var(--card);
+	--rf-controls-border: var(--border);
+	--rf-controls-text: var(--muted-foreground);
+	--rf-controls-text-hover: color-mix(
+		in oklch,
+		var(--foreground) 95%,
+		transparent
+	);
+	--rf-controls-bg-hover: color-mix(
+		in oklch,
+		var(--foreground) 5%,
+		transparent
+	);
+	--rf-minimap-bg: var(--card);
+	--rf-minimap-border: var(--border);
+	--rf-shadow-color: color-mix(in oklch, var(--foreground) 10%, transparent);
+}
+
+/* ========================================================================
+   Dark Mode - React Flow Variables (edge colours only)
+   ======================================================================== */
+.dark {
+	--rf-edge-stroke-selected: color-mix(in oklch, var(--info) 80%, transparent);
+	--rf-edge-stroke-animated: color-mix(
+		in oklch,
+		var(--node-strategy) 60%,
+		transparent
+	);
+	--rf-shadow-color: color-mix(in oklch, var(--foreground) 30%, transparent);
+}
+
+/* ========================================================================
+   React Flow Canvas - Theme-aware
+   ======================================================================== */
+.react-flow {
+	background-color: var(--rf-background);
+	transition: background-color 0.3s ease;
+}
+
+.react-flow__background {
+	background-color: var(--rf-background);
+}
+
+.react-flow__background-pattern {
+	stroke: var(--rf-background-pattern);
+}
+
+/* ========================================================================
+   Edge Styling - Theme-aware
+   ======================================================================== */
+.react-flow__edge-path {
+	stroke: var(--rf-edge-stroke);
+	stroke-width: 2;
+	transition: stroke 0.3s ease;
+}
+
+/* Edge selection styling disabled - edges are not selectable in the viewer */
+
+.react-flow__edge.animated .react-flow__edge-path {
+	stroke: var(--rf-edge-stroke-animated);
+	stroke-dasharray: 5;
+	animation: dashdraw 0.5s linear infinite;
+}
+
+@keyframes dashdraw {
+	to {
+		stroke-dashoffset: -10;
+	}
+}
+
+/* Selected-node edge highlight (issue: highlight a selected node's edges so
+   overlapping connectors on a cell's shared rail, ADR 0005 D8, can be
+   traced). `.case-edge__path--highlighted` is set directly on the
+   `support`/`challenges` edge's own connector `<path>` — not the
+   `challenges` edge's arrowhead marker, a separate `<path>` in the same
+   `<g>` — by `components/cases/support-edge.tsx` and `challenges-edge.tsx`
+   when `data.highlighted` is set. A class, not inline `style.animation`,
+   so the `prefers-reduced-motion` override in `app/globals.css` can actually suppress it:
+   an inline style always beats an external rule of equal specificity. */
+@keyframes case-edge-highlight-dash {
+	to {
+		stroke-dashoffset: -24;
+	}
+}
+
+.case-edge__path--highlighted {
+	animation: case-edge-highlight-dash 0.6s linear infinite;
+}
+
+/* ========================================================================
+   Cards a plugin draws
+   ======================================================================== */
+
+/* The content of a card a plugin tints or fades carries `data-drawn-content`.
+   Its text, primary and secondary, takes `--node-drawn-foreground`, because
+   the muted colour measures under 4.5:1 on some tints and on the fade in some
+   themes, and its footer identifier drops its usual fade. The token is the
+   main text colour unless a theme preset sets a different one, for a preset
+   whose main text colour is too close to the tinted or faded card. The tint
+   layer is not content, so it keeps the theme's muted grey.
+
+   The rule stops applying while the element being captured carries
+   `data-capturing`. The capture library copies each element's computed style
+   into its copy of the page, so a picture would otherwise show the drawn
+   card's text colour on exactly the cards a plugin drew. */
+:root {
+	--node-drawn-foreground: var(--foreground);
+	--node-footer-id-share: 70%;
+}
+
+[data-drawn-content]:not([data-capturing] *) {
+	--foreground: var(--node-drawn-foreground);
+	--muted-foreground: var(--node-drawn-foreground);
+	--node-footer-id-share: 100%;
+}
+
+/* ========================================================================
+   Controls - Theme-aware
+   ======================================================================== */
+.react-flow__controls {
+	background: var(--rf-controls-bg);
+	border: 1px solid var(--rf-controls-border);
+	border-radius: 0.75rem;
+	box-shadow: var(--shadow-sm);
+	transition:
+		background 0.3s ease,
+		border-color 0.3s ease;
+}
+
+.react-flow__controls-button {
+	color: var(--rf-controls-text);
+	background: transparent;
+	border: none;
+	border-bottom: 1px solid var(--rf-controls-border);
+	transition:
+		background 0.2s ease,
+		color 0.2s ease;
+}
+
+.react-flow__controls-button:hover {
+	color: var(--rf-controls-text-hover);
+	background: var(--rf-controls-bg-hover);
+}
+
+/* ========================================================================
+   MiniMap - Theme-aware
+   ======================================================================== */
+.react-flow__minimap {
+	background: var(--rf-minimap-bg);
+	border: 1px solid var(--rf-minimap-border);
+	border-radius: 0.75rem;
+	box-shadow: var(--shadow-sm);
+	transition:
+		background 0.3s ease,
+		border-color 0.3s ease;
+}

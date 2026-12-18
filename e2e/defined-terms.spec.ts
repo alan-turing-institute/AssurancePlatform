@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { waitForAnimationsToFinish } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { CASE_URL_PATTERN } from "./helpers/constants";
 import { DashboardPage } from "./pages/dashboard-page";
@@ -153,6 +154,9 @@ test.describe("Defined terms", () => {
 		await expect(
 			popover.getByRole("option", { name: INPUTS_OPTION })
 		).toBeVisible();
+		// The pick-list fades in; scan its settled colours, not a blend.
+		await waitForAnimationsToFinish(popover);
+		await waitForAnimationsToFinish(dialog);
 
 		await page.addScriptTag({ path: AXE_SCRIPT });
 		const violations = await page.evaluate(async () => {

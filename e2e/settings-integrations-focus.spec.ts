@@ -258,6 +258,9 @@ test.describe("Tokens", () => {
 		await expect(
 			page.getByRole("dialog", { name: "Token secret" })
 		).toBeVisible();
+		// The issue dialog is still fading out beneath it and, until it has
+		// unmounted, is the layer that receives Escape.
+		await expect(anyDialog(page)).toHaveCount(1);
 		await page.keyboard.press("Escape");
 		await expect(anyDialog(page)).toHaveCount(0);
 		await expect(

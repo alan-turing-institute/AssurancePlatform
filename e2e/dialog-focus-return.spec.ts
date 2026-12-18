@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectNoTooltips } from "./helpers/animation";
 import { expect, test } from "./helpers/auth";
 import { CASE_URL_PATTERN } from "./helpers/constants";
 import { DashboardPage } from "./pages/dashboard-page";
@@ -25,6 +26,8 @@ async function openWithKeyboard(opener: Locator) {
 
 async function closeWithEscape(page: Page, dialog: Locator) {
 	await expect(dialog).toBeVisible();
+	// The opener's tooltip is still fading out; it takes an Escape sent now.
+	await expectNoTooltips(page);
 	await page.keyboard.press("Escape");
 	await expect(dialog).toBeHidden();
 }
