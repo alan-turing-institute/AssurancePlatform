@@ -40,6 +40,8 @@ The `@/` import alias points to the repository root, not `src/`.
 Use Bun to install packages and run scripts.
 CI installs the Bun version named in `packageManager` in `package.json`; Bun does not enforce that locally, so use the same version.
 Bun installs with the isolated layout (`bunfig.toml`), so a package can import only what it declares.
+Bun will not choose a package version published under 7 days ago when it resolves (`minimumReleaseAge` in `bunfig.toml`); versions already in `bun.lock` install as committed.
+For an urgent security fix, pass `--minimum-release-age 0` on that one command and say so in the pull request.
 Node runs the tests, the build and the app: run scripts with `bun run <script>` and installed tools with `bun run <tool>`, and never pass `--bun`.
 `bun test` starts Bun's own test runner, not Vitest; use `bun run test:unit` or `bun run test:integration`.
 Build, test and Docker use Node 20; the release and structural-quality jobs use Node 22.
