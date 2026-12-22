@@ -203,7 +203,10 @@
       "postcss>nanoid": ">=3.3.18 <4",
       "browserslist": ">=4.28.7 <5",
       "fast-xml-parser": ">=5.10.1 <6",
-      "mysql2": ">=3.23.1 <4"
+      "mysql2": ">=3.25.0 <4",
+      "hast-util-raw": ">=9.2.2 <10",
+      "hast-util-from-html": ">=2.1.0 <3",
+      "jsdom>parse5": ">=8.1.1 <9"
     },
     "patchedDependencies": {
       "nextstepjs@2.3.0": "patches/nextstepjs@2.3.0.patch"
