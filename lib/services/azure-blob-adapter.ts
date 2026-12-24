@@ -15,7 +15,7 @@ import {
 import { errorClassName } from "@/lib/error-class-name";
 import { logger } from "@/lib/logger";
 import { isValidMediaKey } from "@/lib/media-key";
-import { safeProviderCode } from "@/lib/services/email-service";
+import { safeProviderCode } from "@/lib/safe-provider-code";
 
 const log = logger.child({ service: "azure-blob-adapter" });
 

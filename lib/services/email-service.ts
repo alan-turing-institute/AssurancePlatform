@@ -1,5 +1,6 @@
 import { EmailClient } from "@azure/communication-email";
 import { logger } from "@/lib/logger";
+import { safeProviderCode } from "@/lib/safe-provider-code";
 import { escapeHtml } from "../sanitize-html";
 
 const log = logger.child({ component: "email-service" });
@@ -27,16 +28,7 @@ function renderEmailHeader(): string {
 }
 
 // A provider's own error text can quote the recipient, so a failed send is
-// reported as a fixed message plus the provider's short error code, and only
-// when that code looks like a code.
-const PROVIDER_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
-
-export function safeProviderCode(code: unknown): string | undefined {
-	return typeof code === "string" && PROVIDER_CODE_PATTERN.test(code)
-		? code
-		: undefined;
-}
-
+// reported as a fixed message plus the provider's short error code.
 function sendFailureMessage(code: string | undefined): string {
 	return code ? `Email sending failed (${code})` : "Email sending failed";
 }

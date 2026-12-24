@@ -311,6 +311,33 @@ describe("hasGoogleToken / getUserGoogleTokens (via hasGoogleToken)", () => {
 		expect(JSON.stringify(logs.entries)).not.toContain("marker-in");
 	});
 
+	it.each([
+		["a short code", "ENOTFOUND", "ENOTFOUND"],
+		["a long code", "E".repeat(65), undefined],
+		["free text", "no route to db.internal", undefined],
+	])("logs the code of a failed refresh when it is %s", async (_kind, code, written) => {
+		const user = await createTestUser();
+		await setGoogleTokens(user.id, {
+			googleTokenExpiresAt: new Date(Date.now() - 60 * 1000),
+		});
+		mockRefreshAccessToken.mockRejectedValueOnce(
+			Object.assign(new Error("request failed"), { code })
+		);
+		const { hasGoogleToken } = await import(
+			"@/lib/services/google-drive-service"
+		);
+		const logs = captureLogs();
+
+		try {
+			await hasGoogleToken(user.id);
+		} finally {
+			logs.restore();
+		}
+
+		expect(logs.entries).toHaveLength(1);
+		expect(logs.entries[0]?.code).toBe(written);
+	});
+
 	it("returns false and leaves the user row unchanged when the refresh response carries no access_token", async () => {
 		const user = await createTestUser();
 		const originalExpiry = new Date(Date.now() - 60 * 1000);
