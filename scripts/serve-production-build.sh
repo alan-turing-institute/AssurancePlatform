@@ -51,8 +51,10 @@ if [[ "$action" == "down" ]]; then
 	# Read only the two keys we expect, one line at a time — never source the
 	# file. A tampered state file (e.g. a shell command tacked onto DB=) is
 	# just a string here until it passes the format checks below.
+	# A missing line reads as empty: a run that failed before the server
+	# started recorded no PID.
 	read_state_value() {
-		grep -m1 -E "^${1}=" "$state_file" | cut -d= -f2-
+		{ grep -m1 -E "^${1}=" "$state_file" || true; } | cut -d= -f2-
 	}
 	pid="$(read_state_value PID)"
 	db="$(read_state_value DB)"

@@ -18,6 +18,7 @@ import {
  */
 
 const PORT = "45678";
+const THROWAWAY_DB = /^serve_45678_\d+$/;
 
 let sandbox: StubSandbox;
 let checkout: string;
@@ -70,6 +71,40 @@ async function waitForServerStart(): Promise<StubCall | undefined> {
 	}
 	return found;
 }
+
+function down() {
+	return runScript("/bin/bash", [script, "down", PORT], {
+		cwd: checkout,
+		env: sandbox.env(),
+	});
+}
+
+function stateFile(): string {
+	return path.join(checkout, ".tmp", "serve-production-build", `${PORT}.state`);
+}
+
+/** The SQL of every `docker exec ... psql -c` call that starts with `verb`. */
+function sql(verb: string): string[] {
+	return sandbox
+		.calls()
+		.filter((call) => call.name === "docker")
+		.map((call) => call.args.at(-1) ?? "")
+		.filter((statement) => statement.startsWith(verb));
+}
+
+describe("serve-production-build.sh down, when the server never started", () => {
+	it("drops the database and removes the state file", () => {
+		expect(up({ STUB_FAIL_ON: "migrate deploy" }).status).toBe(1);
+		const [created] = sql("CREATE DATABASE");
+		const name = created?.split(" ").at(-1);
+		expect(name).toMatch(THROWAWAY_DB);
+
+		const run = down();
+		expect(run.status).toBe(0);
+		expect(sql("DROP DATABASE")).toEqual([`DROP DATABASE IF EXISTS ${name}`]);
+		expect(existsSync(stateFile())).toBe(false);
+	});
+});
 
 describe("serve-production-build.sh's server runtime", () => {
 	it.each([
