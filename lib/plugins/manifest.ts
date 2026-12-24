@@ -27,9 +27,6 @@ export type PluginSurface =
 	| "settings-section"
 	| "events"; // namespaced SSE event types
 
-/** A live-update message a plugin sends, written `<plugin id>/<name>`. */
-export type PluginEventType = `${string}/${string}`;
-
 export interface PluginManifestEntry {
 	/**
 	 * Whether a user who has never set this plugin gets it on. Absent means
@@ -57,7 +54,7 @@ export interface PluginManifestEntry {
 	 * Every live-update message the plugin sends. The browser listens only for
 	 * the names listed here, so a message left out is never received.
 	 */
-	readonly events?: readonly PluginEventType[];
+	readonly events?: readonly `${string}/${string}`[];
 	/** Namespace, e.g. "tea.health" — matches `PluginData.pluginId` / `PluginState.pluginId`. */
 	readonly id: string;
 	readonly name: string;
@@ -77,7 +74,7 @@ export interface PluginManifestEntry {
  * lifecycle, enablement and PluginData code a namespace, and each plugin's own
  * code registers its UI through the slot registries.
  */
-export const PLUGIN_MANIFEST: readonly PluginManifestEntry[] = [
+const MANIFEST_ENTRIES = [
 	{
 		id: "tea.health",
 		name: "Claim/Evidence Health",
@@ -110,7 +107,22 @@ export const PLUGIN_MANIFEST: readonly PluginManifestEntry[] = [
 			"A chat panel beside the case canvas. Ask questions about the open case and the assistant reads it to answer. It never changes the case itself: when you ask for a change, it suggests one and you choose whether to apply it. You choose the models it uses in the AI models section of these settings.",
 		docsPath: "/docs/platform-guide/case-assistant",
 	},
-];
+] as const satisfies readonly PluginManifestEntry[];
+
+export const PLUGIN_MANIFEST: readonly PluginManifestEntry[] = MANIFEST_ENTRIES;
+
+/**
+ * A live-update message a plugin sends, written `<plugin id>/<name>`: one of
+ * the names a manifest entry lists under `events`.
+ */
+export type PluginEventType = Extract<
+	(typeof MANIFEST_ENTRIES)[number],
+	{ readonly events: readonly unknown[] }
+>["events"][number];
+
+/** Every plugin's live-update messages, in manifest order. */
+export const PLUGIN_EVENT_TYPES: readonly PluginEventType[] =
+	MANIFEST_ENTRIES.flatMap((entry) => ("events" in entry ? entry.events : []));
 
 const MANIFEST_BY_ID: ReadonlyMap<string, PluginManifestEntry> = new Map(
 	PLUGIN_MANIFEST.map((entry) => [entry.id, entry])

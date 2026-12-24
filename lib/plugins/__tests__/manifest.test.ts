@@ -5,6 +5,7 @@ import {
 	getManifestEntry,
 	isPluginAvailableForDeployment,
 	PLUGIN_MANIFEST,
+	type PluginEventType,
 } from "@/lib/plugins/manifest";
 
 const CONTENT_DIR = path.resolve(import.meta.dirname, "../../../content");
@@ -34,6 +35,15 @@ describe("PLUGIN_MANIFEST — live-update messages", () => {
 		for (const { id, name } of declared) {
 			expect(name.startsWith(`${id}/`)).toBe(true);
 		}
+	});
+
+	it("refuses a mistyped name at the type check", () => {
+		// @ts-expect-error: no manifest entry lists this name
+		const mistyped: PluginEventType = "tea.health/state-chagned";
+
+		expect(
+			PLUGIN_MANIFEST.flatMap((entry) => entry.events ?? [])
+		).not.toContain(mistyped);
 	});
 });
 
