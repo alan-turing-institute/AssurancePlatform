@@ -57,7 +57,7 @@ During a routine diabetic eye screening appointment:
 | **Input** | Two fundus photographs per eye (macula-centred and disc-centred views) |
 | **Output** | Grade (R0-R3, M0-M1), confidence score (0-100%), attention heatmap, feature-level predictions, natural language summary |
 | **Performance** | Sensitivity: 95.2%, Specificity: 89.7% for referable retinopathy (validated on held-out UK dataset) |
-| **Explainability Methods** | [Grad-CAM](https://alan-turing-institute.github.io/tea-techniques/techniques/gradient-weighted-class-activation-mapping/) (gradient-weighted class activation mapping, showing which image regions most influenced the classification), attention visualisation, prototype-based reasoning (comparing to similar known cases) |
+| **Explainability Methods** | [Grad-CAM](https://alan-turing-institute.github.io/tea-techniques/techniques/gradient-weighted-class-activation-mapping/) (gradient-weighted class activation mapping, showing the broad image regions that most raised the score for a grade), attention visualisation, prototype-based reasoning (comparing to similar known cases) |
 | **Validation** | Prospective clinical validation; quarterly performance monitoring; annual external audit |
 
 ### Deployment Context
@@ -155,7 +155,7 @@ Create explanation formats tailored to the distinct needs of graders, ophthalmol
 
 The following techniques from the [TEA Techniques library](https://alan-turing-institute.github.io/tea-techniques/techniques/) may be useful when gathering evidence for this assurance case:
 
-- [Gradient-weighted Class Activation Mapping (Grad-CAM)](https://alan-turing-institute.github.io/tea-techniques/techniques/gradient-weighted-class-activation-mapping/) - Generate visual heatmaps showing which regions of the retinal image most influenced the classification decision
+- [Gradient-weighted Class Activation Mapping (Grad-CAM)](https://alan-turing-institute.github.io/tea-techniques/techniques/gradient-weighted-class-activation-mapping/) - Draw a heatmap over the retinal image showing the broad regions that most raised the model's score for a chosen grade; it is too coarse to show whether the model used a very small lesion
 - [Gradient Saliency](https://alan-turing-institute.github.io/tea-techniques/techniques/gradient-saliency/) - Highlight the pixels where small changes would most affect the model's prediction, giving a pixel-level view of the parts of the retinal image to which the prediction is most sensitive
 - [Conformal Prediction](https://alan-turing-institute.github.io/tea-techniques/techniques/conformal-prediction/) - Produce calibrated confidence intervals for predictions, enabling graders to understand when the model is uncertain
 
