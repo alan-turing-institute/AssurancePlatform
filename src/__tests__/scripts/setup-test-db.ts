@@ -202,27 +202,7 @@ async function templateIsContaminated(): Promise<boolean> {
 	return applied.some((migration) => !matchesDisk(migration));
 }
 
-async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
-	let exists = await databaseExists(
-		adminPool,
-		INTEGRATION_TEST_TEMPLATE_DATABASE
-	);
-
-	if (exists && (await templateIsContaminated())) {
-		console.log(
-			`${INTEGRATION_TEST_TEMPLATE_DATABASE} has a migration applied that is missing from prisma/migrations/ on this branch, or whose script has changed since — rebuilding it`
-		);
-		await forceDropDatabase(adminPool, INTEGRATION_TEST_TEMPLATE_DATABASE);
-		exists = false;
-	}
-
-	if (!exists) {
-		await adminPool.query(
-			`CREATE DATABASE "${INTEGRATION_TEST_TEMPLATE_DATABASE}"`
-		);
-		console.log(`Created ${INTEGRATION_TEST_TEMPLATE_DATABASE} database`);
-	}
-
+async function applyTemplateMigrations(adminPool: Pool): Promise<void> {
 	// Idempotent — re-applying already-applied migrations is a no-op, so this
 	// also self-heals a template that's missing migrations added since it was
 	// first created.
@@ -244,6 +224,30 @@ async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
 		throw error;
 	}
 	console.log(`Migrations applied to ${INTEGRATION_TEST_TEMPLATE_DATABASE}`);
+}
+
+async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
+	let exists = await databaseExists(
+		adminPool,
+		INTEGRATION_TEST_TEMPLATE_DATABASE
+	);
+
+	if (exists && (await templateIsContaminated())) {
+		console.log(
+			`${INTEGRATION_TEST_TEMPLATE_DATABASE} has a migration applied that is missing from prisma/migrations/ on this branch, or whose script has changed since — rebuilding it`
+		);
+		await forceDropDatabase(adminPool, INTEGRATION_TEST_TEMPLATE_DATABASE);
+		exists = false;
+	}
+
+	if (!exists) {
+		await adminPool.query(
+			`CREATE DATABASE "${INTEGRATION_TEST_TEMPLATE_DATABASE}"`
+		);
+		console.log(`Created ${INTEGRATION_TEST_TEMPLATE_DATABASE} database`);
+	}
+
+	await applyTemplateMigrations(adminPool);
 }
 
 async function createWorkerDatabases(
