@@ -12,28 +12,49 @@ const readTheGoal = createTask({
 	autoTrack: false,
 });
 
+const openTheCase = createTask({
+	id: "open",
+	title: "Open the case",
+	type: TaskType.INTERACT,
+	autoTrack: true,
+});
+
 // `createTask` takes no hint and no absent page, so both are set here.
-const tasks = [{ ...readTheGoal, hint: "Look at G1", page: undefined }];
+const tasks = [
+	{ ...readTheGoal, hint: "Look at G1", page: undefined },
+	{ ...openTheCase, page: undefined },
+];
+
+const renderExpandedTracker = async () => {
+	const user = userEvent.setup();
+	render(
+		<ModuleProgressProvider courseId="c" moduleId="m" tasks={tasks}>
+			<ModuleProgressTracker />
+		</ModuleProgressProvider>
+	);
+
+	await user.click(screen.getByTitle("Show progress tracker"));
+	await user.click(screen.getByRole("button", { name: "Expand tracker" }));
+	return user;
+};
 
 describe("ModuleProgressTracker", () => {
-	it("names each task's circle and hint button", async () => {
-		const user = userEvent.setup();
-		render(
-			<ModuleProgressProvider courseId="c" moduleId="m" tasks={tasks}>
-				<ModuleProgressTracker />
-			</ModuleProgressProvider>
-		);
+	it("keeps one name on a task's hint button, open or closed", async () => {
+		const user = await renderExpandedTracker();
 
-		await user.click(screen.getByTitle("Show progress tracker"));
-		await user.click(screen.getByRole("button", { name: "Expand tracker" }));
-
-		const hint = screen.getByRole("button", { name: "Show hint" });
+		const hint = screen.getByRole("button", { name: "Hint: Read the goal" });
 		expect(hint).toHaveAttribute("aria-expanded", "false");
 		await user.click(hint);
-		expect(screen.getByRole("button", { name: "Hide hint" })).toHaveAttribute(
-			"aria-expanded",
-			"true"
-		);
+		expect(hint).toHaveAccessibleName("Hint: Read the goal");
+		expect(hint).toHaveAttribute("aria-expanded", "true");
+	});
+
+	it("names each task's circle by whether the learner can press it", async () => {
+		const user = await renderExpandedTracker();
+
+		expect(
+			screen.getByRole("button", { name: "Not done yet: Open the case" })
+		).toBeDisabled();
 
 		await user.click(
 			screen.getByRole("button", { name: "Mark as done: Read the goal" })
