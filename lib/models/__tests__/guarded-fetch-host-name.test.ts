@@ -150,6 +150,11 @@ beforeAll(async () => {
 		authorityPem = path.join(folder, "authority.pem");
 		rightName = await startServer(folder, "localhost");
 		wrongName = await startServer(folder, WRONG_NAME);
+		// The servers hold their keys in memory and the children read only the
+		// authority's certificate, so no private key stays on disk.
+		for (const name of ["authority", "localhost", WRONG_NAME]) {
+			rmSync(path.join(folder, `${name}.key`));
+		}
 	} catch (error) {
 		removeFolder();
 		throw error;
