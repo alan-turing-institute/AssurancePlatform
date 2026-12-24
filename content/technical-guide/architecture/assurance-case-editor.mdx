@@ -2,7 +2,6 @@
 title: "Assurance case editor"
 description: "Follow the case editor's data flow, node rendering, changes and live updates."
 sidebar_position: 3
-sidebar_label: 'Assurance Case Editor'
 ---
 
 The editor at `/case/[caseId]` turns a stored assurance case into an interactive diagram. `CaseContainer` loads the case through `/api/cases/[id]`, holds it in the client store and passes it to `Flow`. `Flow` converts the case tree into React Flow nodes and edges, then applies the layout helper. The canvas does not use draggable nodes; the layout is computed from the case structure.

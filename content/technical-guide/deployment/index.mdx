@@ -2,7 +2,6 @@
 title: "Deployment overview"
 description: "Choose a deployment layout and configure the services the TEA Platform uses."
 sidebar_position: 1
-sidebar_label: 'Overview'
 ---
 
 The application runs as a Next.js service backed by PostgreSQL. The repository supplies `docker-compose.yml` for a self-hosted application and database, and `.github/workflows/build.yaml` deploys the official staging and production builds to Azure App Service. The [Docker deployment guide](/docs/technical-guide/deployment/docker-production) covers the supplied compose layout; the [database guide](/docs/technical-guide/deployment/database-management) covers migrations and backups.

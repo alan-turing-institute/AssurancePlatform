@@ -2,7 +2,6 @@
 title: "API reference"
 description: "Choose the right authentication method and find the generated TEA Platform API reference."
 sidebar_position: 5
-sidebar_label: 'API Reference'
 ---
 
 The application serves its generated API reference at [/api-docs](/api-docs). That page reads the OpenAPI document at `/openapi.json`. Route definitions and their annotations live in `app/api/`; the `docs:generate` package script runs `next-openapi-gen generate` and then a correction step, `scripts/openapi/correct-openapi.ts`, driven by a table of every operation in `scripts/openapi/operations.ts`.

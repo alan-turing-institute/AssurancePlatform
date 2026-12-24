@@ -26,7 +26,8 @@ description: "A case study exploring [assurance goal] for [brief system descript
 # ^ One sentence summarising the case study for search engines and link previews.
 
 sidebar_label: "Short Label"
-# ^ A concise label for sidebar navigation (2-4 words).
+# ^ The name shown in the menu and on the previous and next cards (2-4 words),
+#   so it must make sense alone.
 #   e.g. "Diabetic Retinopathy", "Flood Risk Assessment"
 
 sidebar_position: N
