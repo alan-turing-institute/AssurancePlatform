@@ -380,6 +380,7 @@ const ModuleProgressTracker = ({
 									>
 										<div className="flex items-start gap-3">
 											<button
+												aria-label={`${isComplete ? "Done" : "Mark as done"}: ${task.title}`}
 												className="mt-0.5 transition-colors"
 												disabled={task.autoTrack}
 												onClick={() => {
@@ -424,6 +425,10 @@ const ModuleProgressTracker = ({
 
 													{showHints && task.hint && (
 														<button
+															aria-expanded={isHintExpanded}
+															aria-label={
+																isHintExpanded ? "Hide hint" : "Show hint"
+															}
 															className="ml-2 rounded p-1 transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
 															onClick={() => toggleHint(task.id)}
 															type="button"
