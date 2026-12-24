@@ -64,6 +64,8 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - Browser behaviour that jsdom cannot reproduce needs a Playwright test or a recorded browser check.
 - A new error a service returns (a new failure case or message) has a test that exercises the route or action that delivers it, not only the service.
   Check the status code and the body the client actually gets; a service-level test alone can pass while the route maps the error to the wrong status or drops it.
+- A panel that loads data shows a failed load as a failure, not as an empty list or a "none" message.
+  A test makes the request fail, once with a refused answer and once with a network error, and checks what the panel says.
 - Clean-up that deletes by a value read from a response checks the value first.
   `deleteMany` with an undefined id deletes every row.
 
