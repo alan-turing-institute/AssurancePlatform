@@ -6,7 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 interface LoadedConfig {
-	webServer?: { command?: string };
+	projects?: { name?: string; webServer?: { command?: string } }[];
+	webServer?: unknown;
+}
+
+/**
+ * A project's server starts after global setup; a top-level one starts before
+ * it, so a refused database reset would wait for the site first.
+ */
+function setupServer(config: LoadedConfig) {
+	return config.projects?.find((project) => project.name === "setup")
+		?.webServer;
 }
 
 async function loadConfig(runtime?: string): Promise<LoadedConfig> {
@@ -38,9 +48,14 @@ describe("the browser tests' server runtime", () => {
 		["bun", "bun", "bun"],
 	])("starts the standalone server with %s as %s", async (_label, runtime, expected) => {
 		const config = await loadConfig(runtime);
-		expect(config.webServer?.command).toBe(
+		expect(setupServer(config)?.command).toBe(
 			`${expected} .next/standalone/server.js`
 		);
+	});
+
+	it("declares no top-level server", async () => {
+		const config = await loadConfig();
+		expect(config.webServer).toBeUndefined();
 	});
 
 	it.each([
