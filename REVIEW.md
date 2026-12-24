@@ -100,6 +100,8 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - Product documentation in `content/` describes how the product works.
   It does not list open software defects or planned bug fixes.
   Design records in `docs/specs/`, which record accepted limitations, are the exception.
+- A change to what is kept, deleted or shown to other people is checked against every statement about it in the interface text, emails and docs.
+  Search for the old behaviour's words, such as "never", "permanently" and "only you", and correct what the change makes false.
 - The product is neutral between ethical frameworks.
   Do not add content that presents one framework as the product's own.
 
