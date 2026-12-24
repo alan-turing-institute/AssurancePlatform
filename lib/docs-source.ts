@@ -1,5 +1,6 @@
 import { loader } from "fumadocs-core/source";
 import { docs } from "@/.source/server";
+import { sidebarLabelTransformer } from "@/lib/docs/sidebar-label";
 
 /**
  * The single place the content tree (`content/`) is read into a Fumadocs
@@ -10,4 +11,5 @@ import { docs } from "@/.source/server";
 export const source = loader({
 	baseUrl: "/docs",
 	source: docs.toFumadocsSource(),
+	pageTree: { transformers: [sidebarLabelTransformer] },
 });
