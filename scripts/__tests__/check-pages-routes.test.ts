@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { BrowserContext } from "@playwright/test";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHECK_CATEGORIES, checkPage, parseOnly } from "../check-pages";
 import { discoverAllPaths, listDocsPaths } from "../check-pages-routes";
 
@@ -11,7 +11,13 @@ const PAGE_FILE_RE = /\.mdx?$/;
 const NO_PAGES_RE = /no documentation pages found/;
 
 describe("documentation addresses", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+	});
+
 	it("lists one address for each published file under content/", async () => {
+		// With no database address, discovery connects to nothing.
+		vi.stubEnv("DATABASE_URL", undefined);
 		const published = fs
 			.readdirSync(CONTENT_DIR, { recursive: true, encoding: "utf8" })
 			.filter((file) => PAGE_FILE_RE.test(file))
