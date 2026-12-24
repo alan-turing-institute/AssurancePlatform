@@ -200,14 +200,17 @@ function serialiseError(error: Error): Record<string, unknown> {
 	if (code === undefined) {
 		return { name: error.name, message: error.message, stack: error.stack };
 	}
+	const stack: unknown = error.stack;
 	return {
 		name: error.name,
 		code,
 		message: "Database connection failed",
-		stack: error.stack
-			?.split("\n")
-			.filter((line) => STACK_FRAME.test(line))
-			.join("\n"),
+		...(typeof stack === "string" && {
+			stack: stack
+				.split("\n")
+				.filter((line) => STACK_FRAME.test(line))
+				.join("\n"),
+		}),
 	};
 }
 

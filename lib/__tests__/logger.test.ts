@@ -690,6 +690,24 @@ describe("logger database connection errors", () => {
 		expect(written.stack).toContain("db.internal:5432");
 	});
 
+	it.each([
+		["a number", 42],
+		["an object", { frames: [] }],
+	])("still writes a connection error whose stack is %s, without the stack", (_kind, stack) => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+		const error = Object.assign(new Error("boom"), { code: "P1001", stack });
+
+		logger.error("failed", { error });
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0]?.error).toStrictEqual({
+			name: "Error",
+			code: "P1001",
+			message: "Database connection failed",
+		});
+	});
+
 	it("does not throw when an error's code cannot be read", () => {
 		vi.stubEnv("LOG_LEVEL", "debug");
 		const entries = capture();
