@@ -29,19 +29,25 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
   Playwright's failure artefacts record typed form values.
   CI strips traces and error context before uploading artefacts, but that is a backstop, not a reason to relax this rule.
 - Error messages returned to clients do not reveal whether a resource exists or who owns it.
+- An outside service's failure (a model provider, a sign-in provider, storage, email) is logged by its error class and its status or code, never by its message and never as the whole error object.
+  The message is the service's own text, and it can quote a key, an address or a person's data.
 
 ## 3. Values that are validated but not saved
 
 - When a schema accepts a new field, trace it through every hand-written object or allowlist between validation and the database write.
   Schema acceptance does not prove persistence.
 - In forms, check that new controls forward `ref` and are registered, so focus and validation reach them.
+- A number or duration that comes from outside TEA and is used in date arithmetic has an upper limit in its schema, and a test at the limit and just above it.
 
-## 4. Database transactions
+## 4. Database transactions and queries
 
 - Inside `prisma.$transaction(async (tx) => ...)`, every query goes through `tx`, never the global client.
 - A caught error inside a transaction leaves Postgres in an aborted state.
   Retrying inside the same transaction needs a savepoint, not only a JavaScript `try`/`catch`.
 - A foreign-key or unique-constraint failure inside a transaction must produce a clear error, not a generic rollback.
+- A new or re-pointed foreign key has an index that begins with its column, and a new query that runs for every request, session or batch on a table that grows names the index it uses.
+  Postgres does not index a foreign key by itself, and without one each delete of the referenced row reads the whole table.
+  For a query, ask for the `EXPLAIN` output **(run)**.
 
 ## 5. Tests that can fail
 
@@ -54,6 +60,8 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - Browser behaviour that jsdom cannot reproduce needs a Playwright test or a recorded browser check.
 - A new error a service returns (a new failure case or message) has a test that exercises the route or action that delivers it, not only the service.
   Check the status code and the body the client actually gets; a service-level test alone can pass while the route maps the error to the wrong status or drops it.
+- Clean-up that deletes by a value read from a response checks the value first.
+  `deleteMany` with an undefined id deletes every row.
 
 ## 6. Canvas accessibility and end-to-end locators
 
@@ -88,3 +96,8 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
   Design records in `docs/specs/`, which record accepted limitations, are the exception.
 - The product is neutral between ethical frameworks.
   Do not add content that presents one framework as the product's own.
+
+## 9. The assistant's reply time
+
+- The timeout passed to `streamText` covers the whole reply, tool calls included.
+  A tool's own wait must fit inside what is left of it.
