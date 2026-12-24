@@ -111,4 +111,4 @@ Rules marked **(run)** need a test, CI or command result, so ask the author for 
 
 - The timeout passed to `streamText` covers the whole reply, tool calls included.
   A tool's own wait must fit inside what is left of it.
-  A tool is given the reply's cut-off time as `replyDeadline`, in epoch milliseconds, which `createCaseTools` receives in its options and passes on.
+  `createCaseTools` receives the reply's cut-off time in its options as `replyDeadline`, in epoch milliseconds. A tool that waits must be given it.
