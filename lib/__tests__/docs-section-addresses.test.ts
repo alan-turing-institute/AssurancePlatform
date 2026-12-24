@@ -62,4 +62,13 @@ describe("documentation section addresses", () => {
 		expect(redirect).toBeDefined();
 		expect(pageExists(redirect?.destination ?? "")).toBe(true);
 	});
+
+	// A redirect runs before the page is looked up, so it would hide the page.
+	it("redirects no address that has a page of its own", () => {
+		const hidden = redirects
+			.map((entry) => entry.source)
+			.filter((source) => pageExists(source));
+
+		expect(hidden).toStrictEqual([]);
+	});
 });
