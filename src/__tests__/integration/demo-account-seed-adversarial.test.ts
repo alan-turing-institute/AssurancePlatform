@@ -620,6 +620,8 @@ describe("the entry point run as its own process", () => {
 		});
 
 		expect(run.code).not.toBe(0);
+		// A seed that crashed on start-up would also exit non-zero.
+		expect(run.output).toContain("DEMO_ACCOUNT_PASSWORD");
 		expect(await prisma.user.count()).toBe(0);
 	}, 60_000);
 
