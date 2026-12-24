@@ -28,7 +28,13 @@ TEA_MODELS_LOCAL_ADDRESSES=http://127.0.0.1:<model port> TOKEN_ENCRYPTION_KEY="$
 	scripts/serve-production-build.sh up <port>
 ```
 
-In Settings, give the model the same address, with the same host name and port.
+The stand-in is a small server you write. For a connection of the "OpenAI-compatible" type it answers `GET /models` and a streamed `POST /chat/completions`.
+
+In the app, signed in as the seed user:
+
+1. Under Settings, Plugins, turn on the Case Assistant. The "AI models" block then appears.
+2. Add a connection with the same address, with the same host name and port. Another name for the same machine, such as `localhost`, can be saved but is refused on "Test" and in a chat.
+3. Under Jobs, choose that connection and a model for Chat, and press "Save".
 
 ## 2. Check the changed pages
 
@@ -79,10 +85,10 @@ Scope locators to the element first (a dialog, a canvas node, a section), then q
 
 When the change adds or alters a dialog, card, panel or row, try these states too:
 
-- **Long text in a narrow window.** In each field that shows text from a user or another service, put a value with no spaces, 200 characters long or as long as the field accepts.
+- **Long text in a narrow window.** In each place that shows text from a user, a model or another service, put a value with no spaces, 200 characters long or as long as the field accepts.
   Load the screen 1280 and 390 pixels wide.
-  The page does not scroll sideways, no text passes the edge of its container, and a short label beside it, such as an identifier, is still whole.
-- **Focus after closing.** Close each dialog with Escape, with Cancel and by confirming, and read `document.activeElement` each time.
+  The page does not scroll sideways, all the text can be read or is shortened with an ellipsis on purpose, and a short label beside it, such as an identifier, is still whole.
+- **Focus after closing.** Close each dialog or panel in every way it offers, such as Escape, its cancel or close button and confirming, and read `document.activeElement` each time, once the closing animation has ended.
   Focus is on a visible control and never on the page body, including when the action removed the button that opened the dialog.
 
 ## 4. Stop the server
