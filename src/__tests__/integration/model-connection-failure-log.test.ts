@@ -36,7 +36,7 @@ describe("model connection service: what a failure logs", () => {
 			await createConnection(user.id, {
 				label: "Router",
 				type: "OPENROUTER",
-				apiKey: "sk-test-secret-value-123",
+				apiKey: "sk-test-secret-value-123", // pragma: allowlist secret
 			})
 		);
 		vi.mocked(decryptToken).mockImplementationOnce(() => {
