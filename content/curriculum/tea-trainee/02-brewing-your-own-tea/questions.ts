@@ -12,13 +12,13 @@ export const brewingQuestions: Question[] = [
 		type: "multiple-choice",
 		question: "What does Create New Assurance Case ask you to provide?",
 		options: [
-			{ id: "a", text: "A name and a starter template" },
+			{ id: "a", text: "A name and a list of evidence" },
 			{ id: "b", text: "A name and description" },
 			{ id: "c", text: "A name, description and colour profile" },
 		],
 		correctAnswer: "b",
 		explanation:
-			"The current creation dialog collects a name and description, then makes a blank case with `G1`.",
+			"The dialog asks for a name and a description. It starts a blank case with one goal, `G1`, unless you choose a pattern.",
 	},
 	{
 		id: "q2",
