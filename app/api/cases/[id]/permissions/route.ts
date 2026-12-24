@@ -86,14 +86,10 @@ export async function POST(
 			}
 
 			// Emit SSE event for real-time updates
-			const { emitSSEEvent } = await import(
+			const { emitPermissionChanged } = await import(
 				"@/lib/services/sse-connection-manager"
 			);
-			const username = session.username ?? session.email ?? "Someone";
-			emitSSEEvent("permission:changed", caseId, {
-				username,
-				userId: session.userId,
-			});
+			emitPermissionChanged(caseId, session);
 
 			return apiSuccess(result.data, 201);
 		}
@@ -118,14 +114,10 @@ export async function POST(
 		}
 
 		// Emit SSE event for real-time updates
-		const { emitSSEEvent } = await import(
+		const { emitPermissionChanged } = await import(
 			"@/lib/services/sse-connection-manager"
 		);
-		const username = session.username ?? session.email ?? "Someone";
-		emitSSEEvent("permission:changed", caseId, {
-			username,
-			userId: session.userId,
-		});
+		emitPermissionChanged(caseId, session);
 
 		// Return appropriate response based on result
 		if (result.data?.already_shared) {

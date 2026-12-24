@@ -303,3 +303,18 @@ export function emitSSEEvent(
 
 	sseConnectionManager.broadcast(event);
 }
+
+/**
+ * Tells a case's viewers that who may access it has changed, naming the person
+ * who changed it by username, then email.
+ */
+export function emitPermissionChanged(
+	caseId: string,
+	actor: { userId: string; username: string | null; email: string | null }
+): void {
+	const username = actor.username ?? actor.email ?? "Someone";
+	emitSSEEvent("permission:changed", caseId, {
+		username,
+		userId: actor.userId,
+	});
+}

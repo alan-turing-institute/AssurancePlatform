@@ -47,14 +47,10 @@ export async function PATCH(
 		}
 
 		// Emit SSE event for real-time updates
-		const { emitSSEEvent } = await import(
+		const { emitPermissionChanged } = await import(
 			"@/lib/services/sse-connection-manager"
 		);
-		const username = session.username ?? session.email ?? "Someone";
-		emitSSEEvent("permission:changed", caseId, {
-			username,
-			userId: session.userId,
-		});
+		emitPermissionChanged(caseId, session);
 
 		return apiSuccess(result.data);
 	} catch (error) {
@@ -90,14 +86,10 @@ export async function DELETE(
 		}
 
 		// Emit SSE event for real-time updates
-		const { emitSSEEvent } = await import(
+		const { emitPermissionChanged } = await import(
 			"@/lib/services/sse-connection-manager"
 		);
-		const username = session.username ?? session.email ?? "Someone";
-		emitSSEEvent("permission:changed", caseId, {
-			username,
-			userId: session.userId,
-		});
+		emitPermissionChanged(caseId, session);
 
 		return apiSuccess({ success: true });
 	} catch (error) {
