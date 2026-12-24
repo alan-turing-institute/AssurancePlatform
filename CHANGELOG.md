@@ -9,6 +9,17 @@ All notable changes to the TEA Platform will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.2](https://github.com/alan-turing-institute/AssurancePlatform/compare/v0.10.1...v0.10.2) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* **deps:** update Next.js to 16.5.2 for security fixes ([41e544c](https://github.com/alan-turing-institute/AssurancePlatform/commit/41e544c7830f08ce2c99ecccdabe319615572d9b))
+
+### 👷 Build System
+
+* **deps:** raise domutils and es-toolkit past three security advisories ([fd7f54a](https://github.com/alan-turing-institute/AssurancePlatform/commit/fd7f54a9f14d6c9faa004b150e9a2cf8d224c5fe))
+* **deps:** raise mysql2 and parse5 past two security advisories ([198e4c4](https://github.com/alan-turing-institute/AssurancePlatform/commit/198e4c45ebe903fa755e43629796d33163096f04))
+
 ## [0.10.1](https://github.com/alan-turing-institute/AssurancePlatform/compare/v0.10.0...v0.10.1) (2026-12-12)
 
 ### ✅ Tests
