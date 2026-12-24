@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import diagnosticsChannel from "node:diagnostics_channel";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -44,35 +44,41 @@ beforeAll(async () => {
 		return;
 	}
 	const folder = mkdtempSync(path.join(tmpdir(), "tea-tls-"));
-	const privatePem = path.join(folder, "server-private.pem");
-	const certPem = path.join(folder, "server-cert.pem");
-	execFileSync(
-		"openssl",
-		[
-			"req",
-			"-x509",
-			"-newkey",
-			"rsa:2048",
-			"-nodes",
-			"-keyout",
-			privatePem,
-			"-out",
-			certPem,
-			"-subj",
-			"/CN=localhost",
-			"-days",
-			"1",
-		],
-		{ stdio: "ignore" }
-	);
-	server = createServer(
-		{ key: readFileSync(privatePem), cert: readFileSync(certPem) },
-		(_req, res) => {
-			handled += 1;
-			res.writeHead(200);
-			res.end("secret answer");
-		}
-	);
+	let credentials: { key: Buffer; cert: Buffer };
+	try {
+		const privatePem = path.join(folder, "server-private.pem");
+		const certPem = path.join(folder, "server-cert.pem");
+		execFileSync(
+			"openssl",
+			[
+				"req",
+				"-x509",
+				"-newkey",
+				"rsa:2048",
+				"-nodes",
+				"-keyout",
+				privatePem,
+				"-out",
+				certPem,
+				"-subj",
+				"/CN=localhost",
+				"-days",
+				"1",
+			],
+			{ stdio: "ignore" }
+		);
+		credentials = {
+			key: readFileSync(privatePem),
+			cert: readFileSync(certPem),
+		};
+	} finally {
+		rmSync(folder, { recursive: true, force: true });
+	}
+	server = createServer(credentials, (_req, res) => {
+		handled += 1;
+		res.writeHead(200);
+		res.end("secret answer");
+	});
 	server.on("connection", () => {
 		connections += 1;
 	});
