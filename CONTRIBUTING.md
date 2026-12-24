@@ -53,6 +53,7 @@ We use a three-branch flow: feature branches → `staging` → `main`.
 
 `bun install` arms the hooks in `.githooks/` by setting `core.hooksPath`.
 The pre-push hook regenerates the Prisma client, then runs `bun run lint` and `bun run typecheck`, on every push; CI remains the authoritative gate.
+To check one file, use `bun run biome check --skip=project "<path>"`.
 
 A `.pre-commit-config.yaml` is also provided for manual runs and for pre-commit.ci.
 It runs [Ultracite](https://biomejs.dev) (Biome wrapper) for linting and formatting, the TypeScript compiler for type checking, `detect-secrets` for secret detection, and the integration tests.
