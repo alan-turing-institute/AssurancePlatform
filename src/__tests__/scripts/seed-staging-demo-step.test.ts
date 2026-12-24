@@ -73,12 +73,14 @@ describe("the demo account step in the staging reseed workflow", () => {
 		const names = steps.map((step) => step.name);
 		const at = names.indexOf(STEP_NAME);
 
-		expect(at).toBeGreaterThan(names.indexOf("Reset and migrate database"));
-		expect(at).toBeGreaterThan(names.indexOf("Run seed script"));
-		expect(at).toBeGreaterThan(
-			names.indexOf("Verify expected seed content ran")
-		);
-		expect(names.indexOf("Reset and migrate database")).toBeGreaterThan(-1);
+		for (const earlier of [
+			"Reset and migrate database",
+			"Run seed script",
+			"Verify expected seed content ran",
+		]) {
+			expect(names).toContain(earlier);
+			expect(at).toBeGreaterThan(names.indexOf(earlier));
+		}
 	});
 
 	it("is the only place the account's secrets appear", () => {

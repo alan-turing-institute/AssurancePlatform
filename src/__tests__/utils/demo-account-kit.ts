@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { join, resolve } from "node:path";
 import { generateApiTokenSecret } from "@/lib/auth/api-token-service";
 import prisma from "@/lib/prisma";
@@ -35,12 +35,25 @@ export interface DemoSecrets {
 	pipelineToken: string;
 }
 
+/**
+ * Letters that a record id, written in hexadecimal and hyphens, cannot hold, so
+ * no random piece of a secret turns up in a printed id by chance.
+ */
+const SECRET_LETTERS = "ghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function randomLetters(length: number): string {
+	return Array.from(
+		{ length },
+		() => SECRET_LETTERS[randomInt(SECRET_LETTERS.length)]
+	).join("");
+}
+
 /** Fresh random secrets that pass the checks; none shares a window with another. */
 export function makeSecrets(): DemoSecrets {
-	const hex = () => randomBytes(9).toString("hex");
+	const part = () => randomLetters(18);
 	return {
-		password: `Zq9-${hex()}-${hex()}!`,
-		openRouterKey: `sk-or-v1-${hex()}${hex()}`,
+		password: `Zq9-${part()}-${part()}!`, // pragma: allowlist secret
+		openRouterKey: `sk-or-v1-${part()}${part()}`,
 		pipelineToken: generateApiTokenSecret(),
 	};
 }
@@ -132,7 +145,7 @@ export function runDevSeed(timeoutMs = 120_000): Promise<ChildResult> {
 		DEV_SEED,
 		{
 			DATABASE_URL: process.env.DATABASE_URL,
-			SEED_USER_PASSWORD: "DevSeed-Pass-1!",
+			SEED_USER_PASSWORD: "DevSeed-Pass-1!", // pragma: allowlist secret
 			TOKEN_ENCRYPTION_KEY: process.env.TOKEN_ENCRYPTION_KEY,
 		},
 		timeoutMs
