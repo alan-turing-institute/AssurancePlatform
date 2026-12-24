@@ -217,7 +217,9 @@
     "hast-util-from-html": ">=2.1.0 <3",
     "jsdom": {
       "parse5": ">=8.1.1 <9"
-    }
+    },
+    "domutils": ">=4.1.0 <5",
+    "es-toolkit": ">=1.53.1 <2"
   },
   "patchedDependencies": {
     "nextstepjs@2.3.0": "patches/nextstepjs@2.3.0.patch"

@@ -9,15 +9,6 @@
     "expires": "2027-01-31"
   },
   {
-    "ghsa": "GHSA-ggr8-5vv4-36mx",
-    "package": "deepmerge-ts",
-    "severity": "high",
-    "scope": "prod",
-    "reason": "production path .>@prisma/client>prisma>@prisma/config>deepmerge-ts (7.1.5), bundled inside Prisma's own config package; the fix is deepmerge-ts 8.0.0, a major that cannot be applied without a Prisma release. Applicable only in the Prisma CLI, where it merges the project's own Prisma configuration; no request data reaches it",
-    "owner": "maintainers",
-    "expires": "2027-03-31"
-  },
-  {
     "ghsa": "GHSA-8r5x-fm3f-whwj",
     "package": "handlebars",
     "severity": "critical",
