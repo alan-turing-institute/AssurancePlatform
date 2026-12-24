@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { getMDXComponents } from "./mdx-components";
+import { getMDXComponents } from "@/mdx-components";
 
 describe("documentation pictures", () => {
 	it("draws a picture at its own size, with no forced width", () => {
