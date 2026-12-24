@@ -20,6 +20,16 @@ The container is `tea_postgres_test` (port 5433) unless `TEA_TEST_DB_CONTAINER` 
 Wait for the `READY` line, and note the URL and the seed password it prints.
 Start the test container first if it is not running: `docker compose -f docker-compose.local.yml up -d postgres-test`.
 
+The app refuses a model server on this machine unless its address is allowed, and it cannot save a model key without an encryption key.
+To check the Case Assistant or the model settings against a stand-in model, give both when you start the server:
+
+```bash
+TEA_MODELS_LOCAL_ADDRESSES=http://127.0.0.1:<model port> TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+	scripts/serve-production-build.sh up <port>
+```
+
+In Settings, give the model the same address, with the same host name and port.
+
 ## 2. Check the changed pages
 
 ```bash
@@ -66,6 +76,14 @@ Put it in `.tmp/` inside the repository, which is gitignored, and run it with `b
 A script outside the repository cannot resolve Playwright.
 Attach `page.on("pageerror")` and fail on any error.
 Scope locators to the element first (a dialog, a canvas node, a section), then query by role with an exact name.
+
+When the change adds or alters a dialog, card, panel or row, try these states too:
+
+- **Long text in a narrow window.** In each field that shows text from a user or another service, put a value with no spaces, 200 characters long or as long as the field accepts.
+  Load the screen 1280 and 390 pixels wide.
+  The page does not scroll sideways, no text passes the edge of its container, and a short label beside it, such as an identifier, is still whole.
+- **Focus after closing.** Close each dialog with Escape, with Cancel and by confirming, and read `document.activeElement` each time.
+  Focus is on a visible control and never on the page body, including when the action removed the button that opened the dialog.
 
 ## 4. Stop the server
 
