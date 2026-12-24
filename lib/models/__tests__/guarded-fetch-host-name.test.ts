@@ -21,7 +21,6 @@ import type { HostNameResult, ResultMark } from "./guarded-fetch-child";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const CHILD = "lib/models/__tests__/guarded-fetch-child.ts";
-const TSX_CLI = path.join(ROOT, "node_modules/tsx/dist/cli.mjs");
 const MARK: ResultMark = "TEA_HOST_NAME_RESULT ";
 const WRONG_NAME = "other-model-server.invalid";
 const CHILD_TIMEOUT_MS = 30_000;
@@ -43,7 +42,9 @@ const runtimes = [
 	{
 		name: "Node",
 		command: process.execPath,
-		args: [TSX_CLI, CHILD],
+		// tsx's command-line file would start a second process, which the time
+		// limit's kill would not reach.
+		args: ["--import", "tsx", CHILD],
 		installed: true,
 	},
 	{
