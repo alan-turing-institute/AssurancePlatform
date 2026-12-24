@@ -29,7 +29,7 @@ function MdxImage({ src, alt, title, width, height }: ComponentProps<"img">) {
 			alt={alt || ""}
 			className="h-auto max-w-full rounded-lg"
 			height={size.height}
-			// The documentation column is at most 836px wide.
+			// The documentation column is about 836px wide.
 			sizes="(min-width: 900px) 836px, 100vw"
 			src={src}
 			style={{ height: "auto", maxWidth: "100%" }}
