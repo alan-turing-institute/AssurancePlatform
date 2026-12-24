@@ -15,7 +15,8 @@ scripts/serve-production-build.sh up <port>
 ```
 
 Pick a free port, and check it first with `ss -ltn` (the script refuses a port already in use).
-The script builds the app, creates a new throwaway database on the test Postgres container (port 5433), seeds it and starts the server.
+The script builds the app, creates a new throwaway database on the test Postgres container, seeds it and starts the server.
+The container is `tea_postgres_test` (port 5433) unless `TEA_TEST_DB_CONTAINER` names another; the script reads the port from the container, and `down` drops the database from the container that `up` used.
 Wait for the `READY` line, and note the URL and the seed password it prints.
 Start the test container first if it is not running: `docker compose -f docker-compose.local.yml up -d postgres-test`.
 
@@ -39,7 +40,7 @@ The five sign-in pages (`/login`, `/register`, `/forgot-password`, `/reset-passw
 Every page under `/docs` is compared with the shared `/docs` entry, unless the baseline has an entry for that exact path, which is used instead.
 The curriculum page `/docs/curriculum/tea-trainee/01-first-sip/exploration` embeds a canvas and has its own entry.
 The server's database also holds one trashed case with an archived Discover copy, so those pages are measured populated.
-If a change deliberately alters a page's accessibility or layout, regenerate the file from a fresh server with:
+If a change deliberately alters a page's accessibility or layout, regenerate the file from a fresh server with the command below (`5433` is the default container's port):
 
 ```bash
 SEED_USER_PASSWORD=<printed password> DATABASE_URL=postgresql://tea_user:tea_password@localhost:5433/<printed db> bun run tsx scripts/check-pages.ts --base-url <url> --all --write-baseline /docs/platform-guide/building-a-case /docs/technical-guide/ci-cd-pipeline/changelog /docs/curriculum/tea-trainee/01-first-sip/exploration
