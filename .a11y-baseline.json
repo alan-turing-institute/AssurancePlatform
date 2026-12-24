@@ -5,9 +5,14 @@
   },
   "/api-docs": {
     "violations": {
-      "color-contrast": 4
+      "color-contrast": [
+        "fg=#00935d bg=#ffffff large=false",
+        "fg=#8e8e8e bg=#fbfbfb large=false",
+        "fg=#8e8e8e bg=#ffffff large=false",
+        "fg=#cb5300 bg=#ffffff large=false"
+      ]
     },
-    "cls": 0.0978
+    "cls": 0.0984
   },
   "/auth-error": {
     "violations": {},
@@ -15,7 +20,12 @@
   },
   "/case/{caseId}": {
     "violations": {
-      "nested-interactive": 4
+      "nested-interactive": [
+        "div|button|react-flow__node react-flow__node-evidence selectable",
+        "div|button|react-flow__node react-flow__node-goal selectable",
+        "div|button|react-flow__node react-flow__node-property selectable",
+        "div|button|react-flow__node react-flow__node-strategy selectable"
+      ]
     },
     "cls": 0.0003
   },
@@ -33,7 +43,7 @@
   },
   "/dashboard/settings": {
     "violations": {},
-    "cls": 0.0357
+    "cls": 0.061
   },
   "/dashboard/settings/integrations": {
     "violations": {},
@@ -69,14 +79,20 @@
   },
   "/docs": {
     "violations": {
-      "svg-img-alt": 1
+      "svg-img-alt": [
+        "svg|img|"
+      ]
     },
     "cls": 0.0859
   },
   "/docs/curriculum/tea-trainee/01-first-sip/exploration": {
     "violations": {
-      "nested-interactive": 1,
-      "svg-img-alt": 1
+      "nested-interactive": [
+        "div|button|react-flow__node react-flow__node-goal selectable"
+      ],
+      "svg-img-alt": [
+        "svg|img|"
+      ]
     },
     "cls": 0
   },

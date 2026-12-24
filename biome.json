@@ -46,7 +46,8 @@
       "!tea-docs",
       "!*.openapi.json",
       "!public/openapi.json",
-      "!.fallow-baseline.*.json"
+      "!.fallow-baseline.*.json",
+      "!.a11y-baseline.json"
     ]
   },
   "formatter": {
