@@ -12,7 +12,7 @@ export const fairRecruitmentStages: StageDefinition[] = [
 		title: "The Main Goal",
 		shortTitle: "Goal",
 		guidance:
-			"All assurance cases begin with a top-level claim called the goal. In this first stage, familiarise yourself with the viewer by dragging the canvas to pan around, using your scroll wheel to zoom in and out, and selecting the goal, G1, then using the chevron in its bottom-right corner to expand its full description. When you're ready, use the right arrow to continue.",
+			"All assurance cases begin with a top-level claim called the goal. In this first stage, familiarise yourself with the viewer by dragging the canvas to pan around, using your scroll wheel to zoom in and out, and selecting the goal, G1, then using the chevron in its bottom-right corner to expand its full description. When you're ready, choose the arrow button below the diagram, to the right of the stage numbers, to go to the next stage.",
 		prompts: [
 			{
 				id: "select-g1",
