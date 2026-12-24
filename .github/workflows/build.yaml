@@ -726,12 +726,20 @@ jobs:
           cp -r public .next/standalone/public
           cp -r .next/static .next/standalone/.next/static
 
+      # The browsers depend only on the Playwright version, so other dependency
+      # changes keep the same cache entry.
+      - name: Read the installed Playwright version
+        id: playwright-version
+        run: |
+          version=$(node -p "require('@playwright/test/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -865,8 +873,10 @@ jobs:
             RUNTIME=${{ matrix.runtime }}
           # The build record stays minimal.
           provenance: mode=min
-          cache-from: type=gha,scope=image-${{ matrix.runtime }}
-          cache-to: type=gha,scope=image-${{ matrix.runtime }},mode=max
+          # Reads the layers the publish jobs save in the registry and writes
+          # none, so this job needs no write access and uses none of the
+          # Actions cache allowance.
+          cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:${{ matrix.runtime == 'bun' && 'cache-bun' || 'cache' }}
           platforms: linux/amd64
 
       - name: Start the image and check it
