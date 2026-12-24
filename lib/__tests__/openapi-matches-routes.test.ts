@@ -136,6 +136,10 @@ const REGEX_LITERAL = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//y;
 
 /** Where a regular expression that starts at `i` ends, or -1 when none starts there. */
 function regexEnd(text: string, i: number, before: string): number {
+	// Trimming `before` copies all the output so far, so only do it at a `/`.
+	if (text[i] !== "/") {
+		return -1;
+	}
 	REGEX_LITERAL.lastIndex = i;
 	const starts =
 		BEFORE_REGEX.test(before.trimEnd().slice(-10)) && REGEX_LITERAL.test(text);
