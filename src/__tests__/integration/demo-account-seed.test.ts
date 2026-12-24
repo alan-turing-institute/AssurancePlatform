@@ -21,6 +21,7 @@ import {
 	seedDemoAccount,
 } from "../../../prisma/seed/demo-account-seed";
 import {
+	findLeak,
 	makeSecrets,
 	runDemoEntryPoint,
 	validEnv,
@@ -34,10 +35,11 @@ import {
 const VALUES: DemoAccountValues = {
 	password: "Demo-account-test-1!", // pragma: allowlist secret
 	openRouterKey: "test-openrouter-key",
-	pipelineToken: `teap_${"a1B2c3D4e5".repeat(4)}-_x`,
+	pipelineToken: `teap_${"a1B2c3D4e5".repeat(4)}-_x`, // pragma: allowlist secret
 };
 
 const BLUEBIRD_FILE = "bluebird-demo-case.json";
+const RECORD_ID_PIECE = /^[0-9a-f-]{6}$/;
 
 async function countRows() {
 	return {
@@ -168,6 +170,29 @@ describe("seedDemoAccount", () => {
 			where: { username: DEMO_USERNAME },
 		});
 		expect(userAfter).toEqual(userBefore);
+	});
+});
+
+describe("the random secrets the demo account tests use", () => {
+	function randomSecrets(): string[] {
+		const { password, openRouterKey } = makeSecrets();
+		return [password, openRouterKey];
+	}
+
+	it("have no six-character piece that a record id could hold", () => {
+		for (const secret of randomSecrets()) {
+			const pieces = Array.from({ length: secret.length - 5 }, (_, start) =>
+				secret.slice(start, start + 6)
+			);
+			expect(pieces.filter((piece) => RECORD_ID_PIECE.test(piece))).toEqual([]);
+		}
+	});
+
+	it("are found in output by a six-character piece", () => {
+		for (const secret of randomSecrets()) {
+			const piece = secret.slice(10, 16);
+			expect(findLeak(`printed ${piece} here`, [secret])).toBe(piece);
+		}
 	});
 });
 

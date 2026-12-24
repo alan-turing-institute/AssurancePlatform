@@ -158,11 +158,16 @@ async function insertCase(
 }
 
 beforeAll(async () => {
-	const allMigrations = fs
+	// Migration names start with a date, so comparing names splits them by date.
+	const migrations = fs
 		.readdirSync(REAL_MIGRATIONS_DIR)
-		.filter(
-			(name) => name !== "migration_lock.toml" && name !== NEW_MIGRATION_NAME
-		);
+		.filter((name) => name !== "migration_lock.toml");
+	const earlierMigrations = migrations.filter(
+		(name) => name < NEW_MIGRATION_NAME
+	);
+	const remainingMigrations = migrations.filter(
+		(name) => name >= NEW_MIGRATION_NAME
+	);
 
 	const adminPool = new Pool({
 		connectionString: INTEGRATION_TEST_ADMIN_DATABASE_URL,
@@ -171,7 +176,7 @@ beforeAll(async () => {
 	await adminPool.end();
 
 	setUpTmpProject();
-	copyMigrations(allMigrations);
+	copyMigrations(earlierMigrations);
 	runMigrateDeploy();
 
 	pool = new Pool({ connectionString: scratchDatabaseUrl() });
@@ -203,7 +208,7 @@ beforeAll(async () => {
 		);
 	}
 
-	copyMigrations([NEW_MIGRATION_NAME]);
+	copyMigrations(remainingMigrations);
 	runMigrateDeploy();
 }, 180_000);
 

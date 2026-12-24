@@ -86,12 +86,11 @@ const ARCHIVED: Record<string, Operation> = {
 
 /**
  * Pairs in Trash whose second writer decided before it reached the row, on
- * something the first writer then changes: a permanent delete is allowed on
- * any case, so one queued behind a restore still deletes the restored case,
- * and after an account deletion the former owner is no longer the owner.
+ * something the first writer then changes: a restore queued behind a permanent
+ * delete finds the case gone, and after an account deletion the former owner
+ * is no longer the owner.
  */
 const DECIDED_BEFORE_THE_ROW = new Set([
-	"a restore|a permanent delete",
 	"a permanent delete|a restore",
 	"an account deletion|a restore",
 	"an account deletion|a permanent delete",
@@ -151,7 +150,7 @@ async function outcomeInSequence(
 	await runInSequence(scene, operations);
 	return {
 		state: await observe(scene.caseId),
-		images: imageKinds(await imageCopyProblems(filesBefore)),
+		images: imageKinds(await imageCopyProblems(scene, filesBefore)),
 	};
 }
 
@@ -196,7 +195,10 @@ function itQueuesLikeASequence(
 			operations
 		);
 		const queued = await observe(queuedScene.caseId);
-		const queuedImages = await imageCopyProblems(filesBeforeQueued);
+		const queuedImages = await imageCopyProblems(
+			queuedScene,
+			filesBeforeQueued
+		);
 
 		expect(deadlocksIn(errorLogs.entries)).toEqual([]);
 		expect(disagreements(queued)).toEqual([]);

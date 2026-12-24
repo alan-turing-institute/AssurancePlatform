@@ -120,7 +120,7 @@ describe("an unpublish that meets a republish that is part-way through", () => {
 		expect(state).toMatchObject({ published: false, rows: [] });
 		expect(disagreements(state)).toEqual([]);
 		expect(await discoverProblems(scene.caseId)).toEqual([]);
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 		expect(await publishedFileKeys()).toEqual(before);
 	});
 
@@ -224,7 +224,7 @@ describe("an unpublish and a republish through the routes", () => {
 		const state = await observe(scene.caseId);
 		expect(disagreements(state)).toEqual([]);
 		expect(await discoverProblems(scene.caseId)).toEqual([]);
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 		if (endsUnpublished) {
 			expect(state).toMatchObject({ published: false, rows: [] });
 		}
@@ -274,7 +274,7 @@ describe("an unpublish that meets a bin or an account deletion", () => {
 			published: true,
 			rows: [{ archived: true, isCurrent: true }],
 		});
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 	});
 
 	it("changes nothing and answers not found when a bin that removes the copy comes first", async () => {
@@ -410,7 +410,7 @@ describe("removing an archived copy", () => {
 			rows: [{ archived: false, isCurrent: true }],
 		});
 		expect(await discoverProblems(scene.caseId)).toEqual([]);
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 	});
 });
 
@@ -440,7 +440,7 @@ describe("with nobody else acting", () => {
 			republished.publishedId,
 		]);
 		expect(rows.every((row) => row.slug === first?.slug)).toBe(true);
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 
 		expect(await unpublishAssuranceCase(scene.ownerId, scene.caseId)).toEqual(
 			UNPUBLISHED

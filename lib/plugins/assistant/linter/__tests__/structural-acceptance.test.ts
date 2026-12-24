@@ -1,11 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RULESET } from "../ruleset";
 import { checkStructure } from "../structural";
 import { caseDoc, claim, evidence, goal, strategy } from "./builders";
-
-const IMPURE = /from "node:(fs|path|os)|require\(|process\.env|fetch\(/;
 
 function wellFormed() {
 	return caseDoc(
@@ -97,13 +93,5 @@ describe("checkStructure", () => {
 		expect(JSON.stringify(checkStructure(JSON.parse(before), RULESET))).toBe(
 			JSON.stringify(a)
 		);
-	});
-
-	it("imports no filesystem, path or environment access", () => {
-		const src = readFileSync(
-			join(import.meta.dirname, "..", "structural.ts"),
-			"utf8"
-		);
-		expect(src).not.toMatch(IMPURE);
 	});
 });

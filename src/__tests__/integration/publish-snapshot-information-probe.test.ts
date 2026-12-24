@@ -92,7 +92,7 @@ describe("a required field cleared between the route's check and the snapshot", 
 			);
 
 			expect(await publishingFingerprint(scene.caseId)).toEqual(before);
-			expect(await imageCopyProblems(files)).toEqual([]);
+			expect(await imageCopyProblems(scene, files)).toEqual([]);
 			expect(await publishedFileKeys()).toEqual(files);
 		});
 

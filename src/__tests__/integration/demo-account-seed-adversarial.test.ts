@@ -179,7 +179,7 @@ describe("the demo account the seed creates", () => {
 			authProvider: "LOCAL",
 			emailVerified: true,
 			isSystemUser: false,
-			passwordAlgorithm: "argon2id",
+			passwordAlgorithm: "argon2id", // pragma: allowlist secret
 			hasSeenMigrationNotice: true,
 		});
 		expect([...user.completedTours].sort()).toEqual([...TOUR_IDS].sort());
@@ -614,7 +614,18 @@ describe("the entry point run as its own process", () => {
 		expect(await prisma.user.count()).toBe(0);
 	}, 60_000);
 
-	it("exits non-zero with nothing written when every value is missing", async () => {
+	it("writes nothing when only the database address is set", async () => {
+		const run = await runDemoEntryPoint({
+			DATABASE_URL: process.env.DATABASE_URL,
+		});
+
+		expect(run.code).not.toBe(0);
+		// A seed that crashed on start-up would also exit non-zero.
+		expect(run.output).toContain("DEMO_ACCOUNT_PASSWORD");
+		expect(await prisma.user.count()).toBe(0);
+	}, 60_000);
+
+	it("exits non-zero and names every value when every value is missing", async () => {
 		const run = await runDemoEntryPoint({});
 
 		expect(run.code).not.toBe(0);
@@ -630,7 +641,7 @@ describe("the entry point run as its own process", () => {
 	}, 60_000);
 
 	it("refuses a password that fails the registration policy, names it, prints nothing of it and writes nothing", async () => {
-		const secrets = { ...makeSecrets(), password: "Qwe1!zz" };
+		const secrets = { ...makeSecrets(), password: "Qwe1!zz" }; // pragma: allowlist secret
 		const env = validEnv(secrets);
 
 		const run = await runDemoEntryPoint(env);
@@ -694,7 +705,7 @@ describe("the entry point run as its own process", () => {
 			"a host that does not resolve",
 			{
 				DATABASE_URL:
-					"postgresql://Leak_User7:Lk9PwdXyz@db-leak-host.invalid:5432/leak_db",
+					"postgresql://Leak_User7:Lk9PwdXyz@db-leak-host.invalid:5432/leak_db", // pragma: allowlist secret
 			},
 			["Leak_User7", "Lk9PwdXyz", "db-leak-host.invalid", "leak_db"],
 		],
@@ -783,7 +794,7 @@ describe("a secret with whitespace at either end is refused, never accepted and 
 	});
 
 	it("accepts a password with a space inside it", async () => {
-		const secrets = { ...makeSecrets(), password: "Zq9-green apple-tree!" };
+		const secrets = { ...makeSecrets(), password: "Zq9-green apple-tree!" }; // pragma: allowlist secret
 		const { readDemoAccountValues } = await import(
 			"@/prisma/seed/demo-account-seed"
 		);
@@ -877,7 +888,7 @@ describe("a token that does not have the teap_ shape or a password the policy re
 		);
 
 		const read = readDemoAccountValues(
-			validEnv({ ...makeSecrets(), password: "weak", pipelineToken: "nope" })
+			validEnv({ ...makeSecrets(), password: "weak", pipelineToken: "nope" }) // pragma: allowlist secret
 		);
 
 		const text = "problems" in read ? read.problems.join("\n") : "";

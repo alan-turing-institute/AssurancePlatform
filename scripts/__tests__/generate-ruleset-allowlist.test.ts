@@ -69,10 +69,11 @@ function fixture(
 }
 
 function run(): { code: number | undefined } {
-	process.exitCode = undefined;
+	// Reset to 0: not every runtime clears an exit code set back to undefined.
+	process.exitCode = 0;
 	main(["node", "gen", root, "--out", out]);
 	const code = process.exitCode as number | undefined;
-	process.exitCode = undefined;
+	process.exitCode = 0;
 	return { code };
 }
 
@@ -92,13 +93,13 @@ beforeEach(() => {
 afterEach(() => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
-	process.exitCode = undefined;
+	process.exitCode = 0;
 });
 
 describe("generate-ruleset allow-list", () => {
 	it("keeps only allow-listed fields and never emits planted extras", () => {
 		fixture([ruleYaml("TREE01"), ruleYaml("TREE02")]);
-		expect(run().code).toBeUndefined();
+		expect(run().code).toBe(0);
 		const all = [read("ruleset-data.ts"), read("judgement-prompt.ts")].join(
 			"\n"
 		);
@@ -153,7 +154,7 @@ describe("generate-ruleset allow-list", () => {
 describe("generate-ruleset name check", () => {
 	it("silently drops a name found only in a non-allow-listed field", () => {
 		fixture([ruleYaml("TREE01", { rationale: "zed decided this" })]);
-		expect(run().code).toBeUndefined();
+		expect(run().code).toBe(0);
 		expect(read("ruleset-data.ts")).not.toContain("zed");
 		expect(read("judgement-prompt.ts")).toContain("TREE01");
 	});
@@ -167,7 +168,7 @@ describe("generate-ruleset name check", () => {
 				? { statement: "As QUX required." }
 				: { apply: { look_for: "what Zed wanted", not_when: "never" } };
 		fixture([ruleYaml("TREE01", over), ruleYaml("TREE02")]);
-		expect(run().code).toBeUndefined();
+		expect(run().code).toBe(0);
 		const warned = vi
 			.mocked(console.warn)
 			.mock.calls.map((c) => c.join(" "))
@@ -191,13 +192,13 @@ describe("generate-ruleset name check", () => {
 
 	it("matches whole words only: a trailing letter does not trip the check", () => {
 		fixture([ruleYaml("TREE01", { title: "Zedland walks the tree" })]);
-		expect(run().code).toBeUndefined();
+		expect(run().code).toBe(0);
 		expect(read("ruleset-data.ts")).toContain("Zedland");
 	});
 
 	it("matches whole words only: a leading letter does not trip the check", () => {
 		fixture([ruleYaml("TREE01", { title: "Evidence is unquxed" })]);
-		expect(run().code).toBeUndefined();
+		expect(run().code).toBe(0);
 	});
 
 	it("matches case-insensitively: QUX trips the check", () => {
@@ -208,10 +209,10 @@ describe("generate-ruleset name check", () => {
 
 describe("generate-ruleset inputs", () => {
 	it("prints a usage line and exits 2 without a ruleset directory", () => {
-		process.exitCode = undefined;
+		process.exitCode = 0;
 		main(["node", "gen"]);
 		expect(process.exitCode).toBe(2);
-		process.exitCode = undefined;
+		process.exitCode = 0;
 		expect(vi.mocked(console.error).mock.calls.join("\n")).toContain("Usage:");
 	});
 

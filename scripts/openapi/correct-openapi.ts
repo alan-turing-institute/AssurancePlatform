@@ -15,9 +15,9 @@
  * `fieldErrors`, 413 on every operation that reads a body, 429 on the machine
  * routes; the two routes that send a plain error body keep only the answers
  * they send; PUT /cases/import answers 400 with either its preview refusal or
- * the shared error body), and the named schemas those refer to. Schemas nothing refers to are
- * removed. Anything the generator reads correctly is fixed in the route's
- * comment instead.
+ * the shared error body), and the named schemas those refer to. Schemas
+ * nothing refers to are removed. Anything the generator reads correctly is
+ * fixed in the route's comment instead.
  *
  * It stops with an error when an operation has no table entry, a table entry
  * has no operation, a table entry names an unknown schema, or any reference

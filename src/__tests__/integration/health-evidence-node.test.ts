@@ -39,7 +39,11 @@ import {
 	createTestUser,
 	enableTestPlugin,
 } from "../utils/prisma-factories";
-import { holdRowLock, waitForLockWait } from "../utils/row-lock-test-utils";
+import {
+	holdRowLock,
+	lockElementRowAsDeadlockSurvivor,
+	waitForLockWait,
+} from "../utils/row-lock-test-utils";
 
 vi.mock("@/lib/auth/validate-session", () => ({
 	validateSession: vi.fn().mockResolvedValue(null),
@@ -1145,7 +1149,7 @@ describe("collisions with another writer", () => {
 					await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${nodeId} FOR UPDATE`;
 					held();
 					await gate;
-					await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${claimId} FOR UPDATE`;
+					await lockElementRowAsDeadlockSurvivor(tx, claimId);
 				},
 				{ timeout: 30_000 }
 			)
@@ -1309,7 +1313,7 @@ describe("collisions with another writer", () => {
 					await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${claimId} FOR UPDATE`;
 					held();
 					await gate;
-					await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${nodeId} FOR UPDATE`;
+					await lockElementRowAsDeadlockSurvivor(tx, nodeId);
 				},
 				{ timeout: 30_000 }
 			)

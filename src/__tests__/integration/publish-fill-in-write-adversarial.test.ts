@@ -558,7 +558,7 @@ describe("the publish services on their own", () => {
 		const result = await publishAssuranceCase(scene.ownerId, scene.caseId);
 
 		expect(result).toEqual({ error: "1 element still to fill in" });
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 		expect(await publishedFileKeys()).toEqual(before);
 	});
 
@@ -573,6 +573,6 @@ describe("the publish services on their own", () => {
 
 		expect(result).toHaveProperty("error");
 		expect(await snapshotCount(scene.caseId)).toBe(0);
-		expect(await imageCopyProblems(before)).toEqual([]);
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 	});
 });

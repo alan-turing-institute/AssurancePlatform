@@ -21,7 +21,7 @@ export default defineConfig({
 		},
 		include: ["**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
 		exclude: [
-			"node_modules",
+			"**/node_modules/**",
 			"dist",
 			".idea",
 			".git",
@@ -34,7 +34,9 @@ export default defineConfig({
 			// whole source tree, test files included, into .next/standalone —
 			// already excluded from coverage below, but not from discovery, so
 			// a build left on disk gets every test collected a second time.
-			".next/**",
+			// Scratch files under .tmp/ are not part of the suite either.
+			"**/.next/**",
+			"**/.tmp/**",
 		],
 		testTimeout: 15_000,
 		hookTimeout: 10_000,
