@@ -129,11 +129,11 @@ describe("publishing-schema-and-state-model migration", () => {
 	}, 60_000);
 
 	it("maps legacy READY_TO_PUBLISH rows to DRAFT and backfills a unique slug, before rebuilding the enum", async () => {
-		const allMigrations = fs
+		// Migration names start with a date, so this keeps the earlier ones. It
+		// leaves out `migration_lock.toml`, which sorts after the digits.
+		const earlierMigrations = fs
 			.readdirSync(REAL_MIGRATIONS_DIR)
-			.filter(
-				(name) => name !== "migration_lock.toml" && name !== NEW_MIGRATION_NAME
-			);
+			.filter((name) => name < NEW_MIGRATION_NAME);
 
 		const adminPool = new Pool({
 			connectionString: INTEGRATION_TEST_ADMIN_DATABASE_URL,
@@ -142,7 +142,7 @@ describe("publishing-schema-and-state-model migration", () => {
 		await adminPool.end();
 
 		setUpTmpProject();
-		copyMigrations(allMigrations);
+		copyMigrations(earlierMigrations);
 		runMigrateDeploy();
 
 		const scratchPool = new Pool({ connectionString: scratchDatabaseUrl() });
