@@ -20,8 +20,9 @@ export type LogLevel = "debug" | "info" | "warn" | "error";
  * reserved too, but its one legitimate source is `bindings` (set at
  * `createLogger`/`child()` creation); a per-call `fields.component` can't
  * override it. In every case, a caller-supplied value that collides with a
- * reserved key is kept, not dropped — under `caller_<key>` — so `emit` never
- * silently discards data. See `namespaceReservedKeys`.
+ * reserved key is kept, not dropped — under `caller_<key>`, with further
+ * `caller_` prefixes while that name is in use — so `emit` never silently
+ * discards data. See `namespaceReservedKeys`.
  */
 export type LogEntry = {
 	ts: string;
