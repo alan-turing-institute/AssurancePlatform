@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import prisma from "@/lib/prisma";
 import { UPLOADS_DIR } from "@/lib/services/blob-storage-service";
 import { purgeCase } from "@/lib/services/case-trash-service";
+import { captureLogs } from "../helpers/capture-logs";
 import { expectSuccess } from "../utils/assertion-helpers";
 import {
 	createTestCaseInformation,
@@ -59,11 +60,20 @@ describe("a file delete that throws during a purge", () => {
 			data: { deletedAt: new Date(), deletedById: owner.id },
 		});
 
-		expectSuccess(await purgeCase(owner.id, testCase.id));
+		const logs = captureLogs();
+		try {
+			expectSuccess(await purgeCase(owner.id, testCase.id));
+		} finally {
+			logs.restore();
+		}
 
 		expect(
 			await prisma.assuranceCase.findUnique({ where: { id: testCase.id } })
 		).toBeNull();
 		expect(existsSync(join(UPLOADS_DIR, feature))).toBe(false);
+		expect(existsSync(join(UPLOADS_DIR, screenshot))).toBe(true);
+		expect(logs.entries.map((entry) => entry.msg)).toContain(
+			"Failed to delete a purged case's image file"
+		);
 	});
 });
