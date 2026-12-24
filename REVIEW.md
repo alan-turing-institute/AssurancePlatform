@@ -39,6 +39,8 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - When a schema accepts a new field, trace it through every hand-written object or allowlist between validation and the database write.
   Schema acceptance does not prove persistence.
 - In forms, check that new controls forward `ref` and are registered, so focus and validation reach them.
+- A form that edits stored data sends back unchanged every stored value it does not show or cannot offer as a choice.
+  A test loads such a value, saves without an edit and finds the stored data the same.
 - A number or duration that comes from outside TEA and is used in date arithmetic has an upper limit in its schema, and a test at the limit and just above it.
 
 ## 4. Database transactions and queries
