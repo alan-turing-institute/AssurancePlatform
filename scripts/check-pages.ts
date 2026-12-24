@@ -35,16 +35,21 @@
  *   --write-baseline        after the run, (re)write the baseline file (the
  *                           one named by --baseline, or the default path)
  *                           from this run's results; entries for routes not
- *                           checked in this run are kept
+ *                           checked in this run are kept, except that with
+ *                           --all an entry no page file can use is dropped.
+ *                           A recorded layout shift is only raised
+ *   --lower-cls             with --write-baseline, also record layout shifts
+ *                           that came out lower than the recorded figure
  *
- * Counts are kinds of failing element, not elements (see violationKind), so
- * repeated content does not raise them. The sign-in pages (SIGNED_OUT_ROUTES)
- * are checked in a context with no session.
+ * The baseline lists kinds of failing element, not elements (see
+ * violationKind), so repeated content does not add to it. The sign-in pages
+ * (SIGNED_OUT_ROUTES) are checked in a context with no session.
  *
- * A page fails an accessibility check only on a *new* problem: a rule whose
- * serious+critical kind count exceeds the baseline's count for that route,
- * or a rule the baseline does not mention at all. A route absent from the
- * baseline is treated as having zero known violations. Layout shift fails
+ * A page fails an accessibility check only on a *new* problem: a serious or
+ * critical kind that the route's entry does not list for that rule (or, where
+ * the entry holds a number, more kinds than that), or a rule the entry does
+ * not mention at all. A route absent from the baseline is treated as having
+ * zero known violations. Layout shift fails
  * only past max(--cls-budget, baseline cls + 0.02). With --no-baseline (or
  * no baseline file and no route entry), every route is treated as having no
  * known problems, so any violation or any shift over budget fails.
@@ -62,6 +67,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { type BrowserContext, chromium, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { signIn } from "../e2e/helpers/auth";
+import {
+	axeFailureOf,
+	type Baseline,
+	type BaselineDelta,
+	compareToBaseline,
+	describeRedirect,
+	pathnameOf,
+	writeBaselineFile,
+} from "./check-pages-baseline";
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -104,6 +118,7 @@ interface Args {
 	baseUrl: string;
 	clsBudget: number;
 	jsonOut?: string;
+	lowerCls: boolean;
 	noBaseline: boolean;
 	only?: Set<CheckCategory>;
 	paths: string[];
@@ -140,6 +155,7 @@ export function parseArgs(argv: string[]): Args {
 		all: false,
 		paths: [],
 		clsBudget: 0.1,
+		lowerCls: false,
 		noBaseline: false,
 		writeBaseline: false,
 	};
@@ -182,6 +198,9 @@ export function parseArgs(argv: string[]): Args {
 				break;
 			case "--write-baseline":
 				args.writeBaseline = true;
+				break;
+			case "--lower-cls":
+				args.lowerCls = true;
 				break;
 			default:
 				if (a.startsWith("--")) {
@@ -463,75 +482,20 @@ export async function discoverAllPaths(): Promise<{
 	return { toCheck, skipped };
 }
 
+/** Whether some page file under app/ can still be compared with this baseline entry. */
+function isServedEntry(
+	key: string,
+	known: ReturnType<typeof getKnownRoutes>
+): boolean {
+	const template = key.includes("{")
+		? key
+		: matchRouteTemplate(key, known.templates, known.catchAll);
+	return known.templates.includes(template);
+}
+
 // ============================================
-// Known-problems baseline
+// Known-problems baseline (see check-pages-baseline.ts)
 // ============================================
-
-export interface BaselineEntry {
-	cls: number;
-	violations: Record<string, number>;
-}
-
-export type Baseline = Record<string, BaselineEntry>;
-
-export interface BaselineDelta {
-	clsBudgetUsed: number;
-	clsExceeded: boolean;
-	increasedRules: Array<{
-		baselineCount: number;
-		currentCount: number;
-		id: string;
-	}>;
-	newRules: string[];
-}
-
-/**
- * Compares one page's current axe rule counts and CLS to its baseline
- * entry. A route with no entry is treated as zero known violations and the
- * plain budget — the same result --no-baseline gives for every route.
- */
-export function compareToBaseline(
-	current: { cls: number; violations: Record<string, number> },
-	baselineEntry: BaselineEntry | undefined,
-	clsBudget: number
-): BaselineDelta {
-	const baselineViolations = baselineEntry?.violations ?? {};
-	const newRules: string[] = [];
-	const increasedRules: BaselineDelta["increasedRules"] = [];
-	for (const [ruleId, count] of Object.entries(current.violations)) {
-		if (!(ruleId in baselineViolations)) {
-			newRules.push(ruleId);
-			continue;
-		}
-		const baselineCount = baselineViolations[ruleId] as number;
-		if (count > baselineCount) {
-			increasedRules.push({ id: ruleId, baselineCount, currentCount: count });
-		}
-	}
-	const clsBudgetUsed = baselineEntry
-		? Math.max(clsBudget, baselineEntry.cls + 0.02)
-		: clsBudget;
-	return {
-		newRules,
-		increasedRules,
-		clsBudgetUsed,
-		clsExceeded: current.cls > clsBudgetUsed,
-	};
-}
-
-/** Sorted keys and stable formatting, so a regenerated baseline diffs cleanly. */
-export function serialiseBaseline(baseline: Baseline): string {
-	const out: Baseline = {};
-	for (const route of Object.keys(baseline).sort()) {
-		const entry = baseline[route] as BaselineEntry;
-		const violations: Record<string, number> = {};
-		for (const rule of Object.keys(entry.violations).sort()) {
-			violations[rule] = entry.violations[rule] as number;
-		}
-		out[route] = { violations, cls: entry.cls };
-	}
-	return `${JSON.stringify(out, null, 2)}\n`;
-}
 
 /**
  * Decides which baseline file (if any) a run should use. Pure given an
@@ -562,126 +526,9 @@ function loadBaseline(args: Args): Baseline {
 	return JSON.parse(fs.readFileSync(filePath, "utf8")) as Baseline;
 }
 
-/** Rounds to 4 decimal places, so a regenerated baseline does not churn on floating-point noise. */
-export function roundCls(cls: number): number {
-	return Math.round(cls * 1e4) / 1e4;
-}
-
-/** Why the accessibility scan did not run on a page, or null when it did. */
-export function axeFailureOf(axe: {
-	byImpact: Record<string, number>;
-	topRules: string[];
-}): string | null {
-	return axe.byImpact.error ? (axe.topRules[0] ?? "unknown error") : null;
-}
-
-/**
- * Why a page did not load properly (no response, an error status, page
- * errors, or a redirect to any other page), or null when it did. Fields a caller
- * leaves out are not checked.
- */
-function loadFailureOf(
-	r: Partial<Pick<PageResult, "finalUrl" | "pageErrors" | "status">> & {
-		path: string;
-	}
-): string | null {
-	if (r.status !== undefined && (r.status === null || r.status >= 400)) {
-		return `status ${r.status ?? "none"}`;
-	}
-	if (r.pageErrors && r.pageErrors.length > 0) {
-		return `${r.pageErrors.length} page error(s)`;
-	}
-	const { redirectedTo, failReason } = describeRedirect(
-		r.path,
-		r.finalUrl ?? null
-	);
-	if (failReason) {
-		return failReason;
-	}
-	return redirectedTo ? `redirected to ${redirectedTo}` : null;
-}
-
-/** The path without its query string. */
-function pathnameOf(routePath: string): string {
-	return routePath.split("?")[0] ?? routePath;
-}
-
-/**
- * Folds a run's results into an existing baseline. Refuses (throws) when any
- * result's accessibility scan did not run or its page did not load properly.
- * Only the entries for the pages checked in the run are replaced; every other
- * entry is kept as it was.
- * A page whose exact path already has an entry in the baseline writes to that
- * entry; every other page writes to its route template's entry. When several
- * checked paths share one entry, each rule keeps its highest count and the
- * entry keeps the highest layout shift.
- */
-export function mergeBaseline(
-	existing: Baseline,
-	results: Array<
-		Pick<PageResult, "cls" | "path" | "routeTemplate"> &
-			Partial<Pick<PageResult, "finalUrl" | "pageErrors" | "status">> & {
-				axe: {
-					byImpact?: Record<string, number>;
-					topRules?: string[];
-					violations: Record<string, number>;
-				};
-			}
-	>
-): Baseline {
-	const failed = results.filter((r) =>
-		axeFailureOf({
-			byImpact: r.axe.byImpact ?? {},
-			topRules: r.axe.topRules ?? [],
-		})
-	);
-	if (failed.length > 0) {
-		throw new Error(
-			`refusing to write the baseline: the accessibility scan did not run on ${failed.map((r) => r.path).join(", ")}`
-		);
-	}
-	const notLoaded = results.filter((r) => loadFailureOf(r));
-	if (notLoaded.length > 0) {
-		throw new Error(
-			`refusing to write the baseline: the page did not load properly: ${notLoaded.map((r) => `${r.path} (${loadFailureOf(r)})`).join(", ")}`
-		);
-	}
-	const merged: Baseline = { ...existing };
-	const replaced = new Set<string>();
-	for (const r of results) {
-		const pathname = pathnameOf(r.path);
-		const key = pathname in existing ? pathname : r.routeTemplate;
-		const entry: BaselineEntry = replaced.has(key)
-			? (merged[key] as BaselineEntry)
-			: { violations: {}, cls: 0 };
-		replaced.add(key);
-		for (const [rule, count] of Object.entries(r.axe.violations)) {
-			entry.violations[rule] = Math.max(entry.violations[rule] ?? 0, count);
-		}
-		entry.cls = Math.max(entry.cls, roundCls(r.cls));
-		merged[key] = entry;
-	}
-	return merged;
-}
-
-export function writeBaselineFile(
-	outPath: string,
-	results: PageResult[]
-): void {
-	const existing: Baseline = fs.existsSync(outPath)
-		? (JSON.parse(fs.readFileSync(outPath, "utf8")) as Baseline)
-		: {};
-	fs.writeFileSync(
-		outPath,
-		serialiseBaseline(mergeBaseline(existing, results))
-	);
-}
-
 // ============================================
-// Redirects
+// Signed-out pages
 // ============================================
-
-const LOGIN_PATH_RE = /^\/login(?:\/|$)/;
 
 /** Sign-in pages that send a signed-in visitor away, so they are checked in a context with no session. */
 export const SIGNED_OUT_ROUTES = [
@@ -695,37 +542,6 @@ export const SIGNED_OUT_ROUTES = [
 export function isSignedOutRoute(routePath: string): boolean {
 	const pathname = routePath.split("?")[0] ?? routePath;
 	return SIGNED_OUT_ROUTES.includes(pathname);
-}
-
-export interface RedirectInfo {
-	failReason: string | null;
-	redirectedTo: string | null;
-}
-
-/** Pages checked signed in fail when they end on the sign-in page, whether a real session died or (as in a deliberate test) a signed-out storage state was used. A requested sign-in page that stays where it was asked for is not a redirect. */
-export function describeRedirect(
-	requestedPath: string,
-	finalUrl: string | null
-): RedirectInfo {
-	if (!finalUrl) {
-		return { redirectedTo: null, failReason: null };
-	}
-	let finalPathname: string;
-	let finalPath: string;
-	try {
-		const u = new URL(finalUrl);
-		finalPathname = u.pathname;
-		finalPath = `${u.pathname}${u.search}`;
-	} catch {
-		return { redirectedTo: null, failReason: null };
-	}
-	const requestedPathname = requestedPath.split("?")[0] ?? requestedPath;
-	const redirectedTo = finalPathname !== requestedPathname ? finalPath : null;
-	const failReason =
-		LOGIN_PATH_RE.test(finalPathname) && finalPathname !== requestedPathname
-			? "redirected to sign-in"
-			: null;
-	return { redirectedTo, failReason };
 }
 
 // ============================================
@@ -757,8 +573,8 @@ interface AxeSummary {
 	/** serious+critical failing-element count per rule id, for reporting only; the baseline does not use it */
 	nodeCounts: Record<string, number>;
 	topRules: string[];
-	/** serious+critical count of kinds of failing element per rule id — what the baseline compares against */
-	violations: Record<string, number>;
+	/** sorted serious+critical kinds of failing element per rule id — what the baseline compares against */
+	violations: Record<string, string[]>;
 }
 
 interface AxeNode {
@@ -853,9 +669,9 @@ export function summariseAxeViolations(
 			kindsByRule.set(violation.id, kinds);
 		}
 	}
-	const seriousOrCritical: Record<string, number> = {};
+	const seriousOrCritical: Record<string, string[]> = {};
 	for (const [id, kinds] of kindsByRule) {
-		seriousOrCritical[id] = kinds.size;
+		seriousOrCritical[id] = [...kinds].sort();
 	}
 	const topRules = [...ruleCounts.entries()]
 		.sort((a, b) => b[1] - a[1])
@@ -990,6 +806,13 @@ interface FailReasonEntry {
 	message: () => string;
 }
 
+/** Names the unlisted kinds, or gives the two counts when the entry holds a number. */
+function describeIncrease(rule: BaselineDelta["increasedRules"][number]) {
+	return rule.newKinds.length > 0
+		? `${rule.id} new kind(s): ${rule.newKinds.join("; ")}`
+		: `${rule.id} ${rule.baselineCount}->${rule.currentCount}`;
+}
+
 /** One row per possible failure reason; buildFailReasons below just filters and formats. */
 function listFailReasonEntries(input: {
 	axeFailure?: string | null;
@@ -1038,7 +861,7 @@ function listFailReasonEntries(input: {
 			condition: input.delta.increasedRules.length > 0,
 			message: () =>
 				`accessibility rule(s) increased: ${input.delta.increasedRules
-					.map((r) => `${r.id} ${r.baselineCount}->${r.currentCount}`)
+					.map(describeIncrease)
 					.join(", ")}`,
 		},
 		{
@@ -1102,17 +925,11 @@ export async function checkPage(
 		// (case canvas) never goes network-idle, and would time out here.
 		const response = await page.goto(routePath, { waitUntil: "load" });
 		status = response ? response.status() : null;
-		finalUrl = page.url();
 		await page.waitForTimeout(750); // let late layout shifts land before reading CLS
 	} catch (err) {
 		pageErrors.push(
 			`navigation failed: ${err instanceof Error ? err.message : String(err)}`
 		);
-		try {
-			finalUrl = page.url();
-		} catch {
-			// page may already be gone
-		}
 	}
 
 	let cls = 0;
@@ -1127,6 +944,13 @@ export async function checkPage(
 	const axe = await runAxe(page);
 	const placeholderHits = await findPlaceholders(page);
 
+	// Read last, so that a page which moves the visitor on during the wait or
+	// the scans is judged by where it ended up.
+	try {
+		finalUrl = page.url();
+	} catch {
+		// page may already be gone
+	}
 	await page.close();
 
 	const { redirectedTo, failReason: redirectFailReason } = describeRedirect(
@@ -1305,7 +1129,13 @@ export function reportResults(
 	let writeFailed = false;
 	if (args.writeBaseline) {
 		try {
-			writeBaselineFile(args.baselinePath ?? DEFAULT_BASELINE_PATH, results);
+			// Only --all is complete enough to tidy the file: it drops entries
+			// that no page file can use, whether or not the page was visited.
+			const known = args.all ? getKnownRoutes() : undefined;
+			writeBaselineFile(args.baselinePath ?? DEFAULT_BASELINE_PATH, results, {
+				isServed: known && ((key) => isServedEntry(key, known)),
+				lowerCls: args.lowerCls,
+			});
 		} catch (err) {
 			console.error(err instanceof Error ? err.message : String(err));
 			writeFailed = true;

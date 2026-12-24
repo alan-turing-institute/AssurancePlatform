@@ -32,9 +32,11 @@ Each page reports its status, page errors, console errors, layout shift, accessi
 A page fails on a status of 400 or above, any page error, placeholder text, a redirect to the sign-in page, or an accessibility scan that did not run.
 `--write-baseline` refuses to write, exits non-zero and changes nothing when any page's scan did not run or any page did not load properly (no response, a status of 400 or above, a page error, or a redirect to the sign-in page).
 Accessibility and layout shift are compared with `.a11y-baseline.json`, which records what each page has today.
-Counts are kinds of failing element, not elements: repeated elements with the same tag, role and sorted class list (read from the element's full opening tag) count once, and colour contrast counts distinct foreground and background colour pairs with the large-text flag.
+The file lists, for each rule, the kinds of failing element, not the elements: repeated elements with the same tag, role and sorted class list (read from the element's full opening tag) are one kind, and for colour contrast a kind is a foreground and background colour pair with the large-text flag.
 The raw element counts are reported as `axe.nodeCounts` and are not compared.
-A page fails only on a new accessibility rule, a higher count of kinds for a rule already recorded, or layout shift above the baseline plus 0.02 (with 0.1 as the floor).
+A page fails only on a new accessibility rule, a kind that is not in the list for a rule already recorded (the failure reason names it), or layout shift above the baseline plus 0.02 (with 0.1 as the floor).
+A rule recorded as a number in place of a list passes any kinds up to that many.
+Renaming a class on a listed element makes its kind new, so regenerate the entry.
 Each result's `baselineDelta` shows what is new.
 The five sign-in pages (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth-error`) are checked signed out; every other page is checked signed in as the seed user.
 Every page under `/docs` is compared with the shared `/docs` entry, unless the baseline has an entry for that exact path, which is used instead.
@@ -48,6 +50,8 @@ SEED_USER_PASSWORD=<printed password> DATABASE_URL=postgresql://tea_user:tea_pas
 
 and include the diff in the change.
 A run on a few pages with `--write-baseline` updates only the entries for the pages it checked and leaves every other entry as it was.
+With `--all`, it also drops entries that no page file under `app/` can use; a page skipped for lack of sample data keeps its entry.
+A recorded layout shift is raised when a run measures more and is otherwise kept; add `--lower-cls` to record lower figures as well.
 For docs and other shared or dynamic routes the entry is rewritten from only the pages checked in that run, so rerun the full command above rather than a partial one.
 A page is written to its own exact-path entry only when the file already has one; keep the existing entries when regenerating.
 
