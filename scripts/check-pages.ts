@@ -765,12 +765,14 @@ export async function checkPage(
 	});
 
 	let status: number | null = null;
+	let loadedUrl: string | null = null;
 	let finalUrl: string | null = null;
 	try {
 		// "load", not "networkidle": a page holding an open SSE connection
 		// (case canvas) never goes network-idle, and would time out here.
 		const response = await page.goto(routePath, { waitUntil: "load" });
 		status = response ? response.status() : null;
+		loadedUrl = page.url();
 		await page.waitForTimeout(750); // let late layout shifts land before reading CLS
 	} catch (err) {
 		pageErrors.push(
@@ -791,8 +793,8 @@ export async function checkPage(
 	const placeholderHits = await findPlaceholders(page);
 	const contentFailure = await findContentFailure(page, routePath);
 
-	// Read last, so that a page which moves the visitor on during the wait or
-	// the scans is judged by where it ended up.
+	// Read again last, to catch a page which moves the visitor on during the
+	// wait or the scans. The sign-in page fails the check at either reading.
 	try {
 		finalUrl = page.url();
 	} catch {
@@ -813,7 +815,8 @@ export async function checkPage(
 		axeFailure: axeFailureOf(axe),
 		status,
 		pageErrorCount: pageErrors.length,
-		redirectFailReason,
+		redirectFailReason:
+			redirectFailReason ?? describeRedirect(routePath, loadedUrl).failReason,
 		cls,
 		delta,
 		placeholderHits,

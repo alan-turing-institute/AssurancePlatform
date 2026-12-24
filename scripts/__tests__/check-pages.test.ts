@@ -1126,6 +1126,32 @@ describe("checkPage", () => {
 		expect(result.failReasons).toContain("redirected to sign-in");
 	});
 
+	/** Checks /dashboard on a page whose address is `loaded` until the wait, then `final`. */
+	async function checkMovingPage(loaded: string, final: string) {
+		const context = makeFakeContext();
+		const page = await context.newPage();
+		let address = `http://localhost:3000${loaded}`;
+		page.url = () => address;
+		page.waitForTimeout = () => {
+			address = `http://localhost:3000${final}`;
+			return Promise.resolve();
+		};
+		return checkPage(context, "/dashboard", 0.1, {}, "/dashboard");
+	}
+
+	it("fails a page that passes through the sign-in page", async () => {
+		const result = await checkMovingPage("/login", "/dashboard");
+		expect(result.failReasons).toEqual(["redirected to sign-in"]);
+		expect(result.finalUrl).toBe("http://localhost:3000/dashboard");
+		expect(result.redirectedTo).toBeNull();
+	});
+
+	it("passes a page that is redirected to somewhere other than sign-in", async () => {
+		const result = await checkMovingPage("/discover", "/discover");
+		expect(result.pass).toBe(true);
+		expect(result.redirectedTo).toBe("/discover");
+	});
+
 	it("fails a page whose accessibility scan did not run", async () => {
 		const context = makeFakeContext();
 		(window as unknown as { axe: unknown }).axe = {
