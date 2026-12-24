@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { logger } from "@/lib/logger";
+import { PLUGIN_MANIFEST } from "@/lib/plugins/manifest";
 import type {
 	SSEEvent,
 	SSEEventType,
@@ -77,18 +78,10 @@ const ACCESS_GONE_HTTP_STATUS = 404;
 const SIGNED_OUT_HTTP_STATUS = 401;
 
 /**
- * Every event type this hook registers an `EventSource.addEventListener` for
- * — exported (rather than kept function-local) so a test can assert
- * registration coverage against the SAME list the hook actually uses,
- * instead of a hand-copied second list that could silently drift.
- * Plugin-emitted events are namespaced (ADR 0002 v2 §2.5) but still flow
- * through this generic case-event stream — `EventSource` only fires for
- * event names it has a registered listener for, so a namespaced type omitted
- * here is silently dropped even though the connection manager broadcasts it.
- * This hook stays plugin-neutral (it doesn't know what
- * "tea.health/state-changed" MEANS, only that the closed `SSEEventType`
- * union names it) — see the health plugin's UI module (`lib/plugins/
- * health/`) for the consumer.
+ * Every event type this hook listens for: the core names, then the names each
+ * plugin lists in its manifest entry. `EventSource` only fires for a name with
+ * a registered listener, so a name missing here is silently dropped even
+ * though the connection manager broadcasts it.
  */
 export const CASE_EVENT_TYPES: SSEEventType[] = [
 	"case:updated",
@@ -103,7 +96,7 @@ export const CASE_EVENT_TYPES: SSEEventType[] = [
 	"element:detached",
 	"element:moved",
 	"permission:changed",
-	"tea.health/state-changed",
+	...PLUGIN_MANIFEST.flatMap((entry) => entry.events ?? []),
 ];
 
 /**

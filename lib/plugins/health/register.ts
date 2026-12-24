@@ -1,5 +1,5 @@
 /**
- * The `tea.health` plugin's UI registration (ADR 0002 v2 §2.3/§3): registers
+ * The `tea.health` plugin's UI registration: registers
  * `HealthBadge` into `elementBadgeSlot`, `HealthPanel` into
  * `elementPanelSlot` and the appearance provider into `elementAppearanceSlot`.
  * The registry's contract (`lib/plugins/slots/
@@ -9,22 +9,15 @@
  * effect for free, while tests call it explicitly after
  * `elementBadgeSlot.resetForTests()` / `elementPanelSlot.resetForTests()`.
  *
- * Bootstrap point — OPEN QUESTION (flagged in the delegation return):
- * nothing in the app imports this module yet. ADR 0002 v2 §2.3 says official
- * plugins register "through one registry module" but does not name where an
- * official plugin's UI module itself gets imported into the running app —
- * unlike, say, `lib/export/exporters/`'s pattern, which this registry
- * otherwise mirrors. Until cid settles that, this module is wired against
- * test-only registration; the badge/panel will not appear in a real running
- * app until something imports `lib/plugins/health/register`.
+ * `lib/plugins/bootstrap.ts` imports this module, which registers the plugin
+ * in the running app.
  *
- * Bootstrap safety (review forward-note v4): `SlotRegistry.register()`
- * throws on a bad registration (unknown plugin id, undeclared surface) by
- * design — a programming error in first-party code, not user input. Once a
- * real bootstrap point imports this module, a throw here must not
- * white-screen the whole bundle, so the calls are wrapped defensively:
- * catch, log, degrade to "unregistered" (the badge/panel simply never
- * appear — the same observable behaviour as the plugin being disabled).
+ * Bootstrap safety: `SlotRegistry.register()` throws on a bad registration
+ * (unknown plugin id, undeclared surface) by design — a programming error in
+ * first-party code, not user input. A throw here must not white-screen the
+ * whole bundle, so the calls are wrapped defensively: catch, log, degrade to
+ * "unregistered" (the badge/panel simply never appear — the same observable
+ * behaviour as the plugin being disabled).
  */
 
 import { Activity } from "lucide-react";

@@ -17,6 +17,11 @@ import { ContextEntrySchema } from "./context-entry";
 // ELEMENT TYPE DEFINITIONS
 // ============================================
 
+/**
+ * The types the write checks accept. CONTEXT, the tenth value of the database's
+ * `ElementType`, is left out on purpose: it was replaced by the `context` field
+ * and can no longer be created. `help-guide.ts` adds it back for the guide.
+ */
 export const ELEMENT_TYPES = [
 	"GOAL",
 	"STRATEGY",

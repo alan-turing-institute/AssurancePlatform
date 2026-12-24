@@ -88,7 +88,7 @@ async function validateCaseOwner(
 
 interface CaseImageKeys {
 	feature: string | null;
-	/** Media keys that a surviving published snapshot of the case still names. */
+	/** Media keys that a surviving published snapshot of any case still names. */
 	keep: Set<string>;
 	screenshot: string | null;
 }
@@ -214,7 +214,8 @@ async function readCaseImageKeys(
 /**
  * Deletes a purged case's screenshot and feature-image files, best effort:
  * the rows are already gone, so a failed delete is logged and the purge
- * still succeeds. A key an archived snapshot still names is left in place.
+ * still succeeds. A key that a surviving published snapshot of any case still
+ * names is left in place.
  */
 async function deleteCaseImageFiles(
 	caseId: string,

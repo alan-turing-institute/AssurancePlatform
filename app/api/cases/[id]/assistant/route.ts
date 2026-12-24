@@ -11,6 +11,7 @@ import {
 	apiSuccess,
 	requireAuth,
 } from "@/lib/api-response";
+import { errorClassName } from "@/lib/error-class-name";
 import { AppError, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { canAccessCase } from "@/lib/permissions";
@@ -76,7 +77,7 @@ function describeStreamError(error: unknown): {
 			? error.statusCode
 			: undefined;
 	return {
-		errorName: error instanceof Error ? error.name : "unknown",
+		errorName: errorClassName(error),
 		httpStatus: typeof status === "number" ? status : undefined,
 	};
 }

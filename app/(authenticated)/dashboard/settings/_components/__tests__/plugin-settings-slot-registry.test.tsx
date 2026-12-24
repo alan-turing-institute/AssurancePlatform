@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("PluginSettingsSlot — registry wiring", () => {
-	it("still renders nothing for a pluginId with no registration (registry empty by default in 1.0)", () => {
+	it("still renders nothing for a pluginId with no registration", () => {
 		const { container } = renderWithoutProviders(
 			<PluginSettingsSlot pluginId="tea.health" />
 		);

@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logger, namespaceReservedKeys } from "@/lib/logger";
 
 interface SecurityEventParams {
 	event: string;
@@ -29,10 +29,7 @@ export function logSecurityEvent({
 		severity === "high" || severity === "critical"
 			? securityLogger.error
 			: securityLogger.warn;
-	const fields: Record<string, unknown> = { ...metadata };
-	if ("severity" in fields) {
-		fields.caller_severity = fields.severity;
-	}
+	const fields = namespaceReservedKeys({ ...metadata }, ["severity"]);
 	fields.severity = severity;
 	log(event, fields);
 }

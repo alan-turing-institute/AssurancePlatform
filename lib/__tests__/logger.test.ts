@@ -10,6 +10,7 @@ function capture(): LogEntry[] {
 }
 
 const ALL_LEVELS = ["debug", "info", "warn", "error"] as const;
+const FIRST_LINE_IS_FRAME = /^ +at /;
 
 /** Logs one message at each level and returns the levels that were written. */
 function levelsWritten(): string[] {
@@ -19,6 +20,19 @@ function levelsWritten(): string[] {
 	}
 	return entries.map((entry) => entry.level);
 }
+
+/** An entry's level and message, and whether its `ts` is an ISO date. */
+function ownValues(entry: LogEntry | undefined) {
+	const ts = String(entry?.ts);
+	return {
+		level: entry?.level,
+		msg: entry?.msg,
+		isoTime: !Number.isNaN(Date.parse(ts)) && new Date(ts).toISOString() === ts,
+	};
+}
+
+/** What `ownValues` gives for `logger.info("hello")`. */
+const OWN_VALUES = { level: "info", msg: "hello", isoTime: true };
 
 /** Runs `fn` against the default sink and returns each line written to stdout. */
 function stdoutLines(fn: () => void): string[] {
@@ -497,7 +511,7 @@ describe("logger", () => {
 
 		logger.info("hello", { [key]: "spoofed" });
 
-		expect(entries[0]?.[key]).not.toBe("spoofed");
+		expect(ownValues(entries[0])).toStrictEqual(OWN_VALUES);
 		expect(entries[0]?.[`caller_${key}`]).toBe("spoofed");
 	});
 
@@ -512,8 +526,38 @@ describe("logger", () => {
 		const child = logger.child({ [key]: "spoofed" });
 		child.info("hello");
 
-		expect(entries[0]?.[key]).not.toBe("spoofed");
+		expect(ownValues(entries[0])).toStrictEqual(OWN_VALUES);
 		expect(entries[0]?.[`caller_${key}`]).toBe("spoofed");
+	});
+
+	it("keeps both values when the caller_ name is already in use", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+
+		logger.info("hello", { level: "a", caller_level: "b" });
+
+		expect(entries[0]).toMatchObject({
+			level: "info",
+			caller_level: "b",
+			caller_caller_level: "a",
+		});
+	});
+
+	it("keeps a key named __proto__, at the top level and nested", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const parsed = JSON.parse('{"__proto__":{"x":1},"ok":true}');
+
+		const lines = stdoutLines(() => {
+			logger.info("top", parsed);
+			logger.info("nested", { data: parsed });
+		});
+
+		const [top, nested] = lines.map((line) => JSON.parse(line));
+		expect(top.ok).toBe(true);
+		expect(nested.data.ok).toBe(true);
+		for (const line of lines) {
+			expect(line).toContain('"__proto__":{"x":1}');
+		}
 	});
 
 	it("keeps a bound component when a per-call field collides, under caller_component", () => {
@@ -596,5 +640,86 @@ describe("logger", () => {
 			process.stdout.write = originalWrite;
 			consoleInfoSpy.mockRestore();
 		}
+	});
+});
+
+describe("logger database connection errors", () => {
+	afterEach(() => {
+		resetLogSink();
+		vi.unstubAllEnvs();
+	});
+
+	/** Logs an error shaped as the database client's, and returns its field. */
+	function loggedError(code: string): Record<string, string> {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+		const error = Object.assign(
+			new Error(
+				"\nInvalid `prisma.user.findMany()` invocation:\n\n\nCan't reach database server at db.internal:5432"
+			),
+			{ code }
+		);
+
+		logger.error("failed", { context: { error } });
+
+		return (entries[0]?.context as { error: Record<string, string> }).error;
+	}
+
+	it.each([
+		"P1000",
+		"P1001",
+		"P1003",
+		"P1010",
+		"P1017",
+	])("writes %s with a fixed message and only the frames of the stack", (code) => {
+		const written = loggedError(code);
+
+		expect(written).toStrictEqual({
+			name: "Error",
+			code,
+			message: "Database connection failed",
+			stack: expect.stringMatching(FIRST_LINE_IS_FRAME),
+		});
+		expect(JSON.stringify(written)).not.toContain("db.internal");
+	});
+
+	it("keeps the message and stack of an error with any other code", () => {
+		const written = loggedError("P2002");
+
+		expect(written.message).toContain("db.internal:5432");
+		expect(written.stack).toContain("db.internal:5432");
+	});
+
+	it.each([
+		["a number", 42],
+		["an object", { frames: [] }],
+	])("still writes a connection error whose stack is %s, without the stack", (_kind, stack) => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+		const error = Object.assign(new Error("boom"), { code: "P1001", stack });
+
+		logger.error("failed", { error });
+
+		expect(entries).toHaveLength(1);
+		expect(entries[0]?.error).toStrictEqual({
+			name: "Error",
+			code: "P1001",
+			message: "Database connection failed",
+		});
+	});
+
+	it("does not throw when an error's code cannot be read", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+		const error = new Error("boom");
+		Object.defineProperty(error, "code", {
+			get() {
+				throw new Error("no code");
+			},
+		});
+
+		logger.error("failed", { error });
+
+		expect(entries[0]?.error).toMatchObject({ message: "boom" });
 	});
 });

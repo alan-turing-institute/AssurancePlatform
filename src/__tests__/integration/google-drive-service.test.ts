@@ -272,6 +272,72 @@ describe("hasGoogleToken / getUserGoogleTokens (via hasGoogleToken)", () => {
 		expect(updated?.googleRefreshToken).toBeNull();
 	});
 
+	it.each([
+		[
+			"invalid_grant",
+			"Google access revoked; cleared stored Drive tokens",
+			400,
+		],
+		["server_error", "Failed to refresh Google token", 503],
+	])("logs a refresh that fails with %s by class and status, with none of the error's text", async (googleCode, logMessage, status) => {
+		const user = await createTestUser();
+		await setGoogleTokens(user.id, {
+			googleTokenExpiresAt: new Date(Date.now() - 60 * 1000),
+		});
+		const error = Object.assign(new Error(`${googleCode} marker-in-message`), {
+			response: { status, data: { error: googleCode } },
+		});
+		error.stack = `Error: ${googleCode}\n    at marker-in-stack`;
+		mockRefreshAccessToken.mockRejectedValueOnce(error);
+		const { hasGoogleToken } = await import(
+			"@/lib/services/google-drive-service"
+		);
+		const logs = captureLogs();
+
+		try {
+			await hasGoogleToken(user.id);
+		} finally {
+			logs.restore();
+		}
+
+		expect(logs.entries).toContainEqual(
+			expect.objectContaining({
+				msg: logMessage,
+				userId: user.id,
+				errorName: "Error",
+				status,
+			})
+		);
+		expect(JSON.stringify(logs.entries)).not.toContain("marker-in");
+	});
+
+	it.each([
+		["a short code", "ENOTFOUND", "ENOTFOUND"],
+		["a long code", "E".repeat(65), undefined],
+		["free text", "no route to db.internal", undefined],
+	])("logs the code of a failed refresh when it is %s", async (_kind, code, written) => {
+		const user = await createTestUser();
+		await setGoogleTokens(user.id, {
+			googleTokenExpiresAt: new Date(Date.now() - 60 * 1000),
+		});
+		mockRefreshAccessToken.mockRejectedValueOnce(
+			Object.assign(new Error("request failed"), { code })
+		);
+		const { hasGoogleToken } = await import(
+			"@/lib/services/google-drive-service"
+		);
+		const logs = captureLogs();
+
+		try {
+			await hasGoogleToken(user.id);
+		} finally {
+			logs.restore();
+		}
+
+		expect(logs.entries).toHaveLength(1);
+		expect(logs.entries[0]?.code).toBe(written);
+	});
+
 	it("returns false and leaves the user row unchanged when the refresh response carries no access_token", async () => {
 		const user = await createTestUser();
 		const originalExpiry = new Date(Date.now() - 60 * 1000);

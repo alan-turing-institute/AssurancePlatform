@@ -1,16 +1,13 @@
 import { settingsSectionSlot } from "@/lib/plugins/slots";
 
 /**
- * The `settings-section` extension point (ADR 0002 v2 §2.3) — the region
- * within a plugin's row where an enabled plugin contributes its own settings
- * UI (e.g. the health plugin's scoring thresholds), wired through the
- * build-time slot registry (tracked internally as "TEA — UI extension slots").
+ * The `settings-section` extension point — the region within a plugin's row
+ * where an enabled plugin contributes its own settings UI (e.g. the Case
+ * Assistant's pointer to the AI models settings), wired through the
+ * build-time slot registry.
  *
- * No official plugin registers into this slot yet, so this renders nothing
- * in every 1.0 deployment — matching §2.3's rule that "slots render nothing
- * when no enabled plugin registers into them": core screens must be
- * complete with every slot empty, so this must never leave a layout
- * artefact (an empty border, a stray heading) behind it.
+ * Renders nothing when no plugin has registered settings for this row, so it
+ * must never leave an empty border or a stray heading behind it.
  *
  * Deliberately does not itself gate on enablement (unlike the canvas slots,
  * which read `use-plugin-enablement.ts`): the caller (`PluginCard`)

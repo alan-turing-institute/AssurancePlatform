@@ -9,9 +9,11 @@ import { Readable } from "node:stream";
 import { google } from "googleapis";
 import { googleNeedsReauthorisation } from "@/lib/auth/google-account-status";
 import { decryptToken, encryptForStorage } from "@/lib/auth/token-encryption";
+import { errorClassName } from "@/lib/error-class-name";
 import type { ErrorCode } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { safeProviderCode } from "@/lib/safe-provider-code";
 
 const FOLDER_NAME = "TEA Platform Backups";
 const MIME_TYPE_JSON = "application/json";
@@ -200,6 +202,18 @@ function isGoogleRevocationError(error: unknown): boolean {
 }
 
 /**
+ * The thrown value's short code, such as a network error's, for a log line.
+ * Never throws.
+ */
+function errorCode(error: unknown): string | undefined {
+	try {
+		return safeProviderCode((error as { code?: unknown }).code);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Clears a user's Drive tokens after Google reports the grant revoked
  * (`invalid_grant`), keeping `googleId`/`googleEmail` so Google sign-in
  * still works, logs the event, and returns the `TOKEN_REVOKED` result for
@@ -219,7 +233,9 @@ async function clearRevokedGoogleTokens(
 	});
 	logger.warn("Google access revoked; cleared stored Drive tokens", {
 		userId,
-		error: error instanceof Error ? error.message : String(error),
+		errorName: errorClassName(error),
+		status: extractHttpStatus(error),
+		code: errorCode(error),
 	});
 	return { tokenError: "TOKEN_REVOKED" };
 }
@@ -283,7 +299,9 @@ async function refreshGoogleAccessToken(
 
 		logger.warn("Failed to refresh Google token", {
 			userId,
-			error: error instanceof Error ? error.message : String(error),
+			errorName: errorClassName(error),
+			status: extractHttpStatus(error),
+			code: errorCode(error),
 		});
 		return { tokenError: "REFRESH_FAILED" };
 	}

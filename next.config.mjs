@@ -38,12 +38,6 @@ const nextConfig = {
 		remotePatterns: [
 			{
 				protocol: "https",
-				hostname: "teastorageaccount.blob.core.windows.net",
-				port: "",
-				pathname: "**/*",
-			},
-			{
-				protocol: "https",
 				hostname: "images.unsplash.com",
 				port: "",
 				pathname: "**/*",
@@ -120,6 +114,28 @@ const nextConfig = {
 			{
 				source: "/docs/curriculum/standalone/:path*",
 				destination: "/docs/curriculum",
+				permanent: true,
+			},
+			// Sections with no index page send their own address to a page in
+			// the section.
+			{
+				source: "/docs/technical-guide/architecture",
+				destination: "/docs/technical-guide/architecture/overview",
+				permanent: true,
+			},
+			{
+				source: "/docs/technical-guide/getting-started",
+				destination: "/docs/technical-guide/getting-started/docker-quickstart",
+				permanent: true,
+			},
+			{
+				source: "/docs/technical-guide/contributing",
+				destination: "/docs/technical-guide/contributing/pull-requests",
+				permanent: true,
+			},
+			{
+				source: "/docs/technical-guide/ci-cd-pipeline",
+				destination: "/docs/technical-guide/ci-cd-pipeline/pipeline-overview",
 				permanent: true,
 			},
 		];

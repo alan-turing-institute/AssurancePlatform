@@ -26,6 +26,16 @@ import {
 
 const CRON_SECRET = "test-cron-secret";
 
+/** The shapes a snapshot's stored feature-image value can take. */
+const STORED_FORMS: [string, (key: string) => string][] = [
+	["a bare key", (key) => key],
+	["an /uploads/ path", (key) => `/uploads/${key}`],
+	[
+		"an Azure blob URL",
+		(key) => `https://account.blob.core.windows.net/media/${key}`,
+	],
+];
+
 async function writeUpload(key: string): Promise<string> {
 	const filePath = join(UPLOADS_DIR, key);
 	await mkdir(join(filePath, ".."), { recursive: true });
@@ -154,14 +164,9 @@ describe("purging a case deletes its image files", () => {
 		expect(onDisk(copyKey)).toBe(true);
 	});
 
-	it.each([
-		["a bare key", (key: string) => key],
-		["an /uploads/ path", (key: string) => `/uploads/${key}`],
-		[
-			"an Azure blob URL",
-			(key: string) => `https://account.blob.core.windows.net/media/${key}`,
-		],
-	])("keeps a live key that an older archived snapshot names as %s", async (_label, toStored) => {
+	it.each(
+		STORED_FORMS
+	)("keeps a live key that an older archived snapshot names as %s", async (_label, toStored) => {
 		const owner = await createTestUser();
 		const testCase = await createTestCaseWithGoal(owner.id);
 		const feature = await writeUpload(
@@ -189,7 +194,9 @@ describe("purging a case deletes its image files", () => {
 		expect(onDisk(feature)).toBe(true);
 	});
 
-	it("keeps a live key that another case's published copy names, and that copy still serves it", async () => {
+	it.each(
+		STORED_FORMS
+	)("keeps a live key that another case's published copy names as %s, and that copy still serves it", async (_label, toStored) => {
 		const owner = await createTestUser();
 		const { testCase, feature } = await trashedCaseWithImages(owner.id);
 		const other = await createTestCaseWithGoal(owner.id);
@@ -202,7 +209,7 @@ describe("purging a case deletes its image files", () => {
 		const content = row.content as {
 			caseInformation?: { featureImageUrl?: string };
 		};
-		content.caseInformation = { featureImageUrl: feature };
+		content.caseInformation = { featureImageUrl: toStored(feature) };
 		await prisma.publishedAssuranceCase.update({
 			where: { id: row.id },
 			data: { content },
@@ -238,7 +245,9 @@ describe("purging a case deletes its image files", () => {
 		try {
 			const result = await purgeCase(owner.id, testCase.id);
 
-			expect("error" in result).toBe(true);
+			expect(result).toEqual({
+				error: "Case must be in trash before it can be permanently deleted",
+			});
 		} finally {
 			spy.mockRestore();
 		}

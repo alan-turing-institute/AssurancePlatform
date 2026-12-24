@@ -2,9 +2,9 @@
 
 - **Status:** Accepted for the 1.0 release
 - **Date:** 2026-07-13
-- **Related:** ADR 0002 (plugin architecture), the technical guide's health plugin page (evidence format 1.1)
+- **Related:** the technical guide's health plugin page
 
-The claim/evidence health plugin ships in 1.0 with fourteen known limitations,
+The claim/evidence health plugin ships in 1.0 with twelve known limitations,
 each accepted deliberately rather than silently carried forward. Each entry
 below states the limitation and the concrete trigger that would make it
 worth revisiting — none of them are blockers for the 1.0 release.
@@ -44,25 +44,7 @@ requires every claim-lookup response to take a uniform amount of time
 regardless of outcome (typically a regulator-facing or high-assurance
 deployment).
 
-## 3. One live connection per claim shown on a canvas
-
-Each claim's health indicator on the case canvas keeps its own live update
-connection open, rather than sharing one connection per case. This is simple
-and works well for the case sizes seen so far, but means the number of open
-connections for a case scales with the number of claims on screen at once,
-not just with the number of people viewing it.
-
-**Revisit trigger:** case canvases large enough (in claim count) that this
-becomes a real resource concern, or findings from planned verification work
-on this behaviour.
-
-**Update, 2026-07-13:** HTTP/2 has been verified enabled on both staging and
-production, so these per-claim connections multiplex over a single
-underlying connection rather than each opening its own. This softens the
-concern considerably — the trigger above still applies for very large
-canvases, but it is no longer a near-term one.
-
-## 4. The evidence log thins only repeated passes
+## 3. The evidence log thins only repeated passes
 
 A nightly job removes passing results that repeat their neighbours exactly
 once they are more than a day old, keeping the first and last of each run,
@@ -81,14 +63,15 @@ growing. Removed records are not archived anywhere. Reads are paged, so a
 long log does not slow the evidence tab.
 
 A deployment that must keep every record does not schedule the job; nothing
-else removes records except the case purge described in limitation 1.
+else removes records except the case purge described under "Evidence
+retention on case purge".
 
 **Revisit trigger:** a deployment where removed results must remain
 available (which would need an archive of them), or claims whose results
 change with every report and whose logs grow large enough to become a
 storage or backup concern.
 
-## 5. The echo shows a pipeline that is behind, not one that misreports
+## 4. The echo shows a pipeline that is behind, not one that misreports
 
 A result carries a copy of the settings' version labels, and TEA compares
 that copy with the accepted settings when the result arrives. The comparison
@@ -102,7 +85,7 @@ without using them, so the read time is never described as use.
 account of it, is verified, for example by re-deriving a verdict from the
 reported value.
 
-## 6. The echo columns are outside the hash chain
+## 5. The echo columns are outside the hash chain
 
 The comparison stored with a result (`echo_state`, `echo_differences` and
 `criteria_revision`) is set by the server and is not part of what a record's
@@ -114,7 +97,7 @@ stored it, and nothing else.
 **Revisit trigger:** any use of the comparison as evidence in its own right,
 rather than as a signal that a pipeline is behind.
 
-## 7. Deleting a claim removes its settings history with it
+## 6. Deleting a claim removes its settings history with it
 
 A claim's settings and their history are removed when the claim is deleted
 for good, as its evidence is, by the same cascade. Within a living claim the
@@ -122,10 +105,11 @@ history is append-only and settings are never deleted, only made inactive.
 After a claim, or a case, is purged, nothing remains to show what settings
 were declared for it.
 
-**Revisit trigger:** the same trigger as limitation 1: a deployment where the
-record of what was declared must outlive the case.
+**Revisit trigger:** the same trigger as for "Evidence retention on case
+purge": a deployment where the record of what was declared must outlive the
+case.
 
-## 8. A status shows the settings declared for a claim to every pipeline that can view the case
+## 7. A status shows the settings declared for a claim to every pipeline that can view the case
 
 A claim's status belongs to the claim, not to a pipeline.
 A pipeline that can view a case can therefore read, through the status routes, the version labels and check settings declared for a claim whose settings were set up for another pipeline on the same case.
@@ -135,7 +119,7 @@ The same token can already read the claim's evidence records, which carry the sa
 
 **Revisit trigger:** a case where two pipelines run for different parties and the settings declared for one must not be visible to the other.
 
-## 9. A collapsed claim expands again when the case reloads
+## 8. A collapsed claim expands again when the case reloads
 
 Any change to an element makes every open canvas load the case again.
 Loading the case expands claims that were collapsed.
@@ -145,7 +129,7 @@ The evidence node does not make it more frequent than ordinary editing.
 
 **Revisit trigger:** the canvas keeping collapse state across a reload.
 
-## 10. Evidence linked to two claims is drawn twice with one id
+## 9. Evidence linked to two claims is drawn twice with one id
 
 Evidence can support more than one claim, but only the JSON editor and import can make the second link.
 The canvas then draws two nodes that share one id.
@@ -154,7 +138,7 @@ Only the claim it reports on counts it as live.
 
 **Revisit trigger:** a way to link evidence to a second claim from the canvas, or any report of the duplicate id causing a fault.
 
-## 11. Deleting a claim leaves its evidence in the case
+## 10. Deleting a claim leaves its evidence in the case
 
 Evidence linked to a claim is not moved to the trash with the claim.
 A claim's evidence node is left as ordinary evidence and is not live while the claim is in the trash.
@@ -162,16 +146,7 @@ Restoring the claim makes it live again.
 
 **Revisit trigger:** a decision about what should happen to evidence when the last claim it supports is deleted.
 
-## 12. Evidence identifiers can repeat
-
-An evidence element's identifier is the number of undeleted evidence elements in the case, plus one, when it is written.
-Deleting evidence and then adding more can give a new element the identifier of an older one.
-A claim's evidence node takes its identifier the same way.
-Elements are referred to by id internally, so nothing is mis-linked, but two elements can read the same.
-
-**Revisit trigger:** a requirement that identifiers are never reused, or an export format that treats them as keys.
-
-## 13. An open JSON editor refuses a save after any change to the case
+## 11. An open JSON editor refuses a save after any change to the case
 
 The JSON editor records the case's last-changed time when it opens and refuses to save once the case has changed, whoever changed it.
 Adding an evidence node changes the case, as does every other element write.
@@ -179,7 +154,7 @@ An editor that was open when an author accepted a check's settings must be reloa
 
 **Revisit trigger:** a merge of the editor's changes with the case, in place of the refusal.
 
-## 14. A result with no expiry keeps its look
+## 12. A result with no expiry keeps its look
 
 A result whose time limit is `indefinite` never goes out of date by the clock.
 If the pipeline stops sending, the claim keeps showing the status of its last result, wherever the status is drawn, until a person revokes that result.

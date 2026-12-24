@@ -24,6 +24,19 @@ function docsSourceFor(docsPath: string): string | undefined {
  * through the slot registries. This file covers the manifest's own data
  * contract — the fields the Plugins page card reads directly.
  */
+describe("PLUGIN_MANIFEST — live-update messages", () => {
+	it("starts every declared name with its own plugin's id", () => {
+		const declared = PLUGIN_MANIFEST.flatMap((entry) =>
+			(entry.events ?? []).map((name) => ({ id: entry.id, name }))
+		);
+
+		expect(declared.length).toBeGreaterThan(0);
+		for (const { id, name } of declared) {
+			expect(name.startsWith(`${id}/`)).toBe(true);
+		}
+	});
+});
+
 describe("PLUGIN_MANIFEST — card data contract", () => {
 	it("gives every entry a non-empty description, and a docsPath under /docs/ when set", () => {
 		expect(PLUGIN_MANIFEST.length).toBeGreaterThan(0);

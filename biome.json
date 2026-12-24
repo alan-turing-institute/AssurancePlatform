@@ -389,7 +389,7 @@
           "nursery": {
             "noExcessiveLinesPerFile": {
               "level": "error",
-              "options": { "maxLines": 837, "skipBlankLines": true }
+              "options": { "maxLines": 819, "skipBlankLines": true }
             }
           }
         }
