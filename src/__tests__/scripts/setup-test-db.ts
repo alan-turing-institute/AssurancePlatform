@@ -226,14 +226,23 @@ async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
 	// Idempotent — re-applying already-applied migrations is a no-op, so this
 	// also self-heals a template that's missing migrations added since it was
 	// first created.
-	execSync("npx prisma migrate deploy --schema=prisma/schema.prisma", {
-		env: {
-			...process.env,
-			DATABASE_URL: databaseUrlFor(INTEGRATION_TEST_TEMPLATE_DATABASE),
-		},
-		stdio: "pipe",
-		cwd: PROJECT_ROOT,
-	});
+	try {
+		execSync("npx prisma migrate deploy --schema=prisma/schema.prisma", {
+			env: {
+				...process.env,
+				DATABASE_URL: databaseUrlFor(INTEGRATION_TEST_TEMPLATE_DATABASE),
+			},
+			stdio: "pipe",
+			cwd: PROJECT_ROOT,
+		});
+	} catch (error) {
+		// A failed migration stays recorded as unfinished, which makes Prisma refuse every later deploy to this template.
+		await forceDropDatabase(
+			adminPool,
+			INTEGRATION_TEST_TEMPLATE_DATABASE
+		).catch(console.warn);
+		throw error;
+	}
 	console.log(`Migrations applied to ${INTEGRATION_TEST_TEMPLATE_DATABASE}`);
 }
 
