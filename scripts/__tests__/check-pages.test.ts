@@ -9,8 +9,6 @@ import {
 	buildRouteRegex,
 	checkPage,
 	checkThrewResult,
-	discoverAllPaths,
-	findPageFiles,
 	isSignedOutRoute,
 	matchPlaceholders,
 	matchRouteTemplate,
@@ -19,11 +17,8 @@ import {
 	parseOnly,
 	reportResults,
 	resolveBaselinePath,
-	resolveFilledPath,
-	resolveParam,
 	signInFailureMessage,
 	summariseAxeViolations,
-	toRouteTemplate,
 	violationKind,
 } from "../check-pages";
 import {
@@ -34,6 +29,13 @@ import {
 	serialiseBaseline,
 	writeBaselineFile,
 } from "../check-pages-baseline";
+import {
+	discoverAllPaths,
+	findPageFiles,
+	resolveFilledPath,
+	resolveParam,
+	toRouteTemplate,
+} from "../check-pages-routes";
 
 const BASELINE_FILENAME_RE = /\.a11y-baseline\.json$/;
 const NEW_A11Y_RULE_RE = /new accessibility rule/;
@@ -1033,12 +1035,15 @@ describe("checkPage", () => {
 			"/docs": { violations: {}, cls: 0 },
 			"/docs/a": { violations: { "nested-interactive": 1 }, cls: 0 },
 		};
+		// Only accessibility is at issue here, so the docs content rule is left out.
+		const only = new Set(["a11y"] as const);
 		const exact = await checkPage(
 			makeFakeContext({ axeViolations: violations }),
 			"/docs/a",
 			0.1,
 			baseline,
-			"/docs"
+			"/docs",
+			only
 		);
 		expect(exact.pass).toBe(true);
 		const other = await checkPage(
@@ -1046,7 +1051,8 @@ describe("checkPage", () => {
 			"/docs/b",
 			0.1,
 			baseline,
-			"/docs"
+			"/docs",
+			only
 		);
 		expect(other.pass).toBe(false);
 	});
@@ -1180,6 +1186,7 @@ describe("reportResults", () => {
 				nodeCounts: {},
 			},
 			placeholderHits: [],
+			contentFailure: null,
 			pass: true,
 			failReasons: [],
 			baselineDelta: { newRules: [], increasedRules: [], clsBudgetUsed: 0.1 },

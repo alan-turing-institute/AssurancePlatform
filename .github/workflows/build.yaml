@@ -785,7 +785,7 @@ jobs:
             --base-url http://localhost:3000 \
             --all \
             --storage-state e2e/.auth/chris.json \
-            --only status,errors,placeholders \
+            --only status,errors,placeholders,content \
             --json check-pages.json
 
       - name: Strip sensitive data from failure artifacts
