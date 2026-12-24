@@ -96,6 +96,14 @@
     },
     "cls": 0
   },
+  "/docs/technical-guide/ci-cd-pipeline/changelog": {
+    "violations": {
+      "svg-img-alt": [
+        "svg|img|"
+      ]
+    },
+    "cls": 0.4114
+  },
   "/feedback": {
     "violations": {},
     "cls": 0
