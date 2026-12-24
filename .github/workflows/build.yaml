@@ -760,9 +760,9 @@ jobs:
         # E2E tests" exits, so it must be started again here the same way —
         # DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL etc. all come from this
         # job's env block above, unchanged. --only limits this build to
-        # status/page-errors/placeholders: axe and CLS are still measured and
-        # reported per page, but can't fail the job here, because CI's
-        # accessibility and layout-shift numbers can differ from the
+        # status/page-errors/placeholders/docs-content: axe and CLS are still
+        # measured and reported per page, but can't fail the job here, because
+        # CI's accessibility and layout-shift numbers can differ from the
         # locally generated baseline.
         run: |
           set -euo pipefail
