@@ -117,26 +117,28 @@ const nextConfig = {
 				permanent: true,
 			},
 			// Sections with no index page send their own address to a page in
-			// the section.
+			// the section. These are temporary because a section may later get a
+			// page of its own at that address, and browsers keep permanent
+			// redirects.
 			{
 				source: "/docs/technical-guide/architecture",
 				destination: "/docs/technical-guide/architecture/overview",
-				permanent: true,
+				permanent: false,
 			},
 			{
 				source: "/docs/technical-guide/getting-started",
 				destination: "/docs/technical-guide/getting-started/docker-quickstart",
-				permanent: true,
+				permanent: false,
 			},
 			{
 				source: "/docs/technical-guide/contributing",
 				destination: "/docs/technical-guide/contributing/pull-requests",
-				permanent: true,
+				permanent: false,
 			},
 			{
 				source: "/docs/technical-guide/ci-cd-pipeline",
 				destination: "/docs/technical-guide/ci-cd-pipeline/pipeline-overview",
-				permanent: true,
+				permanent: false,
 			},
 		];
 	},
