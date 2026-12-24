@@ -269,14 +269,24 @@ function snapshotImageKey(content: unknown): string | null {
 }
 
 /**
- * Image copies the case's published rows point at that are missing, and copies
- * made since `before` that no row points at. Empty when the files and the rows
- * agree.
+ * Image copies the scene's published rows point at that are missing, and copies
+ * made since `before` that none of those rows points at. Empty when the files
+ * and the rows agree. The scene's rows are those of its case and, because an
+ * archived copy loses its link to a permanently deleted case, the one it was
+ * first published as.
  */
 export async function imageCopyProblems(
+	scene: { caseId: string; publishedId?: string },
 	before: Set<string>
 ): Promise<string[]> {
 	const rows = await prisma.publishedAssuranceCase.findMany({
+		where: {
+			OR: [
+				{ assuranceCaseId: scene.caseId },
+				// An absent id must add no condition: an empty one matches every row.
+				...(scene.publishedId ? [{ id: scene.publishedId }] : []),
+			],
+		},
 		select: { content: true },
 	});
 	const referenced = new Set(
@@ -341,15 +351,31 @@ function textOf(entry: LogEntry): string {
 	return JSON.stringify(entry, (_key, value) => recordedValue(seen, value));
 }
 
-/** Collects the error-level log entries emitted from now until `stop()`. */
+/**
+ * Collects the error-level log entries emitted from now until `stop()`. The
+ * logger is silent under test unless `LOG_LEVEL` is set, so it is set for that
+ * time and then put back.
+ */
 export function collectErrorLogs() {
 	const entries: ErrorLog[] = [];
+	const previousLogLevel = process.env.LOG_LEVEL;
+	process.env.LOG_LEVEL = "error";
 	setLogSink((entry) => {
 		if (entry.level === "error") {
 			entries.push({ msg: entry.msg, text: textOf(entry) });
 		}
 	});
-	return { entries, stop: resetLogSink };
+	return {
+		entries,
+		stop(): void {
+			resetLogSink();
+			if (previousLogLevel === undefined) {
+				Reflect.deleteProperty(process.env, "LOG_LEVEL");
+			} else {
+				process.env.LOG_LEVEL = previousLogLevel;
+			}
+		},
+	};
 }
 
 const DEADLOCK_TEXT = /deadlock|40P01|P2034/i;

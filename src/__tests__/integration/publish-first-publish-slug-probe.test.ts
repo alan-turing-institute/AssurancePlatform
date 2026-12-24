@@ -165,7 +165,7 @@ describe("a first publish that collides on every attempt", () => {
 		});
 		expect(hooks.calls).toBe(3);
 		expect(await publishingFingerprint(b.caseId)).toEqual(before);
-		expect(await imageCopyProblems(files)).toEqual([]);
+		expect(await imageCopyProblems(b, files)).toEqual([]);
 		expect(await publishedFileKeys()).toEqual(files);
 	});
 
