@@ -102,7 +102,7 @@ function up(env: Record<string, string>) {
 	return runScript("/bin/bash", [script, "up", PORT], {
 		cwd: checkout,
 		env: sandbox.env({
-			SEED_USER_PASSWORD: "Throwaway1!",
+			SEED_USER_PASSWORD: "Throwaway1!", // pragma: allowlist secret
 			STUB_DB_PORTS: DB_PORTS,
 			...env,
 		}),

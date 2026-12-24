@@ -126,7 +126,7 @@ db_port="${db_port%%$'\n'*}"
 db_port="${db_port##*:}"
 [[ "$db_port" =~ ^[0-9]+$ ]] \
 	|| { echo "refusing: container $db_container reports no port for 5432/tcp" >&2; exit 2; }
-db_server="postgresql://tea_user:tea_password@localhost:${db_port}"
+db_server="postgresql://tea_user:tea_password@localhost:${db_port}" # pragma: allowlist secret
 
 db="${DB_PREFIX}${port}_$(date +%s)"
 db_url="${db_server}/${db}"
