@@ -7,6 +7,12 @@ import {
 	detectAndValidate,
 	detectVersion,
 } from "@/lib/schemas/version-detection";
+import type { purgeExpiredCases } from "@/lib/services/case-trash-service";
+import type { publishHealthCheckList } from "@/lib/services/health-check-catalogue-service";
+import type { readClaimCriteriaForPipeline } from "@/lib/services/health-criteria-service";
+import type { thinHealthEvidence } from "@/lib/services/health-evidence-service";
+import type { sweepHealthStaleness } from "@/lib/services/health-staleness-sweep-service";
+import type { runRetentionSweep } from "@/lib/services/retention-service";
 import {
 	correctOpenApi,
 	serialiseOpenApi,
@@ -30,7 +36,7 @@ const SPEC = JSON.parse(SPEC_TEXT) as Json;
 const METHODS = ["GET", "PUT", "POST", "DELETE", "PATCH", "OPTIONS", "HEAD"];
 const STATUS_OPTION = /status:\s*([^},]*(?:\?[^},]*)?)/;
 const SUCCESS_CODE = /^[23]/;
-const DESIGN_RECORD_CITATION = /\bADR\b/;
+const DESIGN_RECORD_CITATION = /\bADRs?\b/;
 const AUTH_LIBRARY_DIR = "[...nextauth]";
 const HANDLER = new RegExp(
 	`^export (?:async )?(?:function|const) (${METHODS.join("|")})\\b`
@@ -73,7 +79,8 @@ function routePath(file: string): string {
 		.replace(/\[([^\]]+)\]/g, "{$1}")}`;
 }
 
-const LOCAL_FUNCTION = /^(?:async )?function (\w+)|^const (\w+) = /;
+const LOCAL_FUNCTION =
+	/^(?:async )?function (\w+)|^const (\w+)(?:\s*:[\s\S]*?)?\s=\s/;
 const EXPORT_PREFIX = /^export /;
 
 function localFunctions(
@@ -120,17 +127,52 @@ function commentEnd(text: string, i: number): number {
 	return -1;
 }
 
-/** The code with every `//` and block comment removed; quoted text is kept whole. */
+/** What can stand before a `/` that opens a regular expression rather than divides. */
+const BEFORE_REGEX =
+	/(?:^|[(,=:[!&|?{};}+\-*%~^>]|\b(?:await|case|delete|do|else|in|of|return|throw|typeof|void|yield))$/;
+
+/** A regular expression literal, in which a `/` inside brackets does not end it. */
+const REGEX_LITERAL = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//y;
+
+/** Where a regular expression that starts at `i` ends, or -1 when none starts there. */
+function regexEnd(text: string, i: number, before: string): number {
+	REGEX_LITERAL.lastIndex = i;
+	const starts =
+		BEFORE_REGEX.test(before.trimEnd().slice(-10)) && REGEX_LITERAL.test(text);
+	return starts ? REGEX_LITERAL.lastIndex : -1;
+}
+
+/**
+ * The comment or regular expression that starts at `i`: the text to keep for it
+ * and where it ends, or null when neither starts there.
+ */
+function skippedSpan(
+	text: string,
+	i: number,
+	before: string
+): { end: number; kept: string } | null {
+	const comment = commentEnd(text, i);
+	if (comment !== -1) {
+		return { end: comment, kept: " " };
+	}
+	const literal = regexEnd(text, i, before);
+	return literal === -1 ? null : { end: literal, kept: text.slice(i, literal) };
+}
+
+/**
+ * The code with every `//` and block comment removed; quoted text and regular
+ * expressions are kept whole.
+ */
 function stripComments(text: string): string {
 	let out = "";
 	let quote = "";
 	let i = 0;
 	while (i < text.length) {
 		const char = text.charAt(i);
-		const end = quote ? -1 : commentEnd(text, i);
-		if (end !== -1) {
-			out += " ";
-			i = end;
+		const span = quote ? null : skippedSpan(text, i, out);
+		if (span) {
+			out += span.kept;
+			i = span.end;
 			continue;
 		}
 		if (quote) {
@@ -260,20 +302,48 @@ function helperCodes(text: string): number[] {
 		.flatMap(([, codes]) => codes);
 }
 
-/** The status in a redirect's second argument: a number, or a `status` option; 307 otherwise. */
-function redirectStatus(argument: string | undefined): number[] {
-	const text = argument?.trim() ?? "";
-	const named = text.startsWith("{")
-		? (STATUS_OPTION.exec(text)?.[1] ?? "")
-		: text;
-	const codes = successNumbers(named);
-	return codes.length > 0 ? codes : [REDIRECT_DEFAULT];
+/** A status written as a number, or as a choice between two numbers. */
+const PLAIN_STATUS = /^(?:\d{3}|[^?]+\?\s*\d{3}\s*:\s*\d{3})$/;
+const STATUS_ENTRY = /^["']?status\b/;
+
+/**
+ * The status in a redirect's second argument: a number, or a `status` option;
+ * 307 when neither is given. Null when the status is given some other way, for
+ * example through a variable or a spread.
+ */
+function redirectStatus(argument: string | undefined): number[] | null {
+	let status = argument?.trim() ?? "";
+	if (status.startsWith("{")) {
+		const entries = topLevelArguments(
+			status.slice(1, status.lastIndexOf("}"))
+		).map((entry) => entry.trim());
+		if (entries.some((entry) => entry.startsWith("..."))) {
+			return null;
+		}
+		const named = entries.find((entry) => STATUS_ENTRY.test(entry));
+		status = named?.slice(named.indexOf(":") + 1).trim() ?? "";
+	}
+	if (status === "") {
+		return [REDIRECT_DEFAULT];
+	}
+	return PLAIN_STATUS.test(status) ? successNumbers(status) : null;
 }
 
-function redirectCodes(text: string): number[] {
-	return calls(text, "NextResponse.redirect(").flatMap((args) =>
+function redirectStatuses(handler: Handler): (number[] | null)[] {
+	return calls(handler.text, "NextResponse.redirect(").map((args) =>
 		redirectStatus(args[1])
 	);
+}
+
+function redirectCodes(handler: Handler): number[] {
+	return redirectStatuses(handler).flatMap((codes) => codes ?? []);
+}
+
+/** Handlers with a redirect whose status the checks cannot read. */
+function unreadRedirects(handlers: Handler[]): string[] {
+	return handlers
+		.filter((handler) => redirectStatuses(handler).includes(null))
+		.map((handler) => handler.id);
 }
 
 function handlerSuccessCodes(handler: Handler): number[] {
@@ -281,7 +351,7 @@ function handlerSuccessCodes(handler: Handler): number[] {
 		...apiSuccessCodes(handler.text),
 		...directResponseCodes(handler.text),
 		...helperCodes(handler.text),
-		...redirectCodes(handler.text),
+		...redirectCodes(handler),
 	];
 	return [...new Set(codes)].sort((a, b) => a - b);
 }
@@ -413,31 +483,48 @@ function cronGuardedServiceCalls(): string[] {
 
 const LIB_DIR = path.join(ROOT, "lib");
 
-/**
- * The calls that can end in a rate limited answer: `apiRateLimited(` itself and
- * every function in lib/ whose body reaches it or names the `RATE_LIMITED` code.
- */
-function rateLimitedCalls(): string[] {
-	const names = walk(LIB_DIR)
+function libSources(): string[] {
+	return walk(LIB_DIR)
 		.filter((file) => file.endsWith(".ts") && !file.includes("__tests__"))
-		.flatMap((file) => {
-			const local = localFunctions(
-				stripComments(readFileSync(file, "utf8")).split(TOP_LEVEL_START),
-				true
-			);
+		.map((file) => readFileSync(file, "utf8"));
+}
+
+/** True when the file imports `name` from another file of lib/. */
+function importsFromLib(source: string, name: string): boolean {
+	return new RegExp(
+		`^import\\s[^;]*\\b${name}\\b[^;]*from\\s+"(?:@/lib/|\\.)`,
+		"m"
+	).test(source);
+}
+
+/**
+ * The calls that can end in a rate limited answer: every function in the given
+ * lib/ files whose body reaches `apiRateLimited(` or names the `RATE_LIMITED`
+ * code, and every function that calls one of those through an import.
+ */
+function rateLimitedCalls(sources: string[]): string[] {
+	const files = sources.map((source) => ({
+		source,
+		local: localFunctions(stripComments(source).split(TOP_LEVEL_START), true),
+	}));
+	const functionsReaching = (markersIn: (source: string) => string[]) =>
+		files.flatMap(({ source, local }) => {
+			const markers = markersIn(source);
 			return [...local.entries()]
 				.filter(([, body]) => {
 					const text = reachableText(body, local);
-					return (
-						text.includes("apiRateLimited(") || text.includes('"RATE_LIMITED"')
-					);
+					return markers.some((marker) => text.includes(marker));
 				})
 				.map(([name]) => `${name}(`);
 		});
-	return [...new Set(names)];
+	const direct = functionsReaching(() => ["apiRateLimited(", '"RATE_LIMITED"']);
+	const throughImport = functionsReaching((source) =>
+		direct.filter((call) => importsFromLib(source, call.slice(0, -1)))
+	);
+	return [...new Set([...direct, ...throughImport])];
 }
 
-const RATE_LIMITED_CALLS = rateLimitedCalls();
+const RATE_LIMITED_CALLS = rateLimitedCalls(libSources());
 
 function canAnswerRateLimited(handler: Handler): boolean {
 	return (
@@ -474,7 +561,7 @@ const BODY_READERS: [string, number][] = [
 
 /** A body read the checks do not know how to compare with the description. */
 const UNRECOGNISED_BODY_READ =
-	/\b(?:request|req)\.(?:json|text|formData|arrayBuffer|blob)\(|\.formData\(/;
+	/\b(?:request|req)\??\.(?:(?:json|text|formData|arrayBuffer|blob|bytes|clone)\(|body\b)|\.formData\(/;
 
 function readsBody(handler: Handler): boolean {
 	return BODY_READERS.some(([marker]) => handler.reach.includes(marker));
@@ -588,7 +675,91 @@ function documentedAnswerNames(operation: Json): string[] {
 /** Routes whose answers programs read, so the listed fields must be exactly what is sent. */
 const EXACT_ANSWER = /^(?:GET|POST|PUT) \/(?:machine|cron)\b/;
 
-/** What differs between the object literals a handler sends and the fields the description lists. */
+/** The `data` of the result a service function resolves to. */
+type ServiceData<Service extends (...args: never[]) => Promise<unknown>> =
+	Extract<Awaited<ReturnType<Service>>, { data: unknown }>["data"];
+
+/** The field names of `T`; the type check fails when the list and `T` differ. */
+function fieldsOf<T>(names: Record<keyof T, true>): string[] {
+	return Object.keys(names);
+}
+
+/**
+ * The fields of the service result that a handler spreads or passes on as its
+ * answer, which its source text does not name.
+ */
+const SERVICE_ANSWER_FIELDS: Record<string, string[]> = {
+	"POST /cron/purge-trash": fieldsOf<ServiceData<typeof purgeExpiredCases>>({
+		cutoffDate: true,
+		purgedCount: true,
+	}),
+	"POST /cron/health-staleness-sweep": fieldsOf<
+		ServiceData<typeof sweepHealthStaleness>
+	>({ casesNotified: true, staleClaimsNotified: true }),
+	"POST /cron/health-evidence-thinning": fieldsOf<
+		ServiceData<typeof thinHealthEvidence>
+	>({
+		busy: true,
+		claimsProcessed: true,
+		more: true,
+		recordsRemoved: true,
+		runsRecorded: true,
+	}),
+	"POST /cron/retention-sweep": fieldsOf<ServiceData<typeof runRetentionSweep>>(
+		{ deleted: true, skipped: true, warned7: true, warned30: true }
+	),
+	"PUT /machine/health/checks": fieldsOf<
+		ServiceData<typeof publishHealthCheckList>
+	>({ checks: true, warnings: true }),
+	"GET /machine/health/elements/{id}/criteria": fieldsOf<
+		ServiceData<typeof readClaimCriteriaForPipeline>
+	>({
+		accepted_at: true,
+		aggregation: true,
+		check: true,
+		claim_ref: true,
+		reduction: true,
+		revision: true,
+		rule: true,
+		source: true,
+		state: true,
+		updated_at: true,
+		valid_for: true,
+		window: true,
+	}),
+};
+
+/**
+ * What differs between the fields an exact route sends and the ones the
+ * description lists. A route with a service result is compared with that
+ * result's fields as well as its own. Any other route is compared only when
+ * every answer it writes in place names all its fields.
+ */
+function exactFieldProblems(
+	id: string,
+	literals: AnswerLiteral[],
+	documented: string[]
+): string[] {
+	const fromService = SERVICE_ANSWER_FIELDS[id];
+	const complete = literals.length > 0 && !literals.some((l) => l.spread);
+	if (!(fromService || complete)) {
+		return [];
+	}
+	const sent = [
+		...literals.flatMap((literal) => literal.keys),
+		...(fromService ?? []),
+	];
+	return [
+		...(fromService ?? [])
+			.filter((name) => !documented.includes(name))
+			.map((name) => `${name} is sent but not described`),
+		...documented
+			.filter((name) => !sent.includes(name))
+			.map((name) => `${name} is described but not sent`),
+	];
+}
+
+/** What differs between the answers a handler sends and the fields the description lists. */
 function answerFieldProblems(handler: Handler, operation: Json): string[] {
 	const documented = documentedAnswerNames(operation);
 	if (documented.length === 0) {
@@ -600,18 +771,8 @@ function answerFieldProblems(handler: Handler, operation: Json): string[] {
 			.filter((key) => !documented.includes(key))
 			.map((key) => `${key} is sent but not described`)
 	);
-	const [only] = literals;
-	if (
-		EXACT_ANSWER.test(handler.id) &&
-		literals.length === 1 &&
-		only &&
-		!only.spread
-	) {
-		problems.push(
-			...documented
-				.filter((name) => !only.keys.includes(name))
-				.map((name) => `${name} is described but not sent`)
-		);
+	if (EXACT_ANSWER.test(handler.id)) {
+		problems.push(...exactFieldProblems(handler.id, literals, documented));
 	}
 	return problems;
 }
@@ -826,6 +987,42 @@ describe("the published API description matches the routes", () => {
 		expect(codes).toEqual([[307], [302], [302], [307]]);
 	});
 
+	it("(d3) a redirect status the checks cannot read is reported", () => {
+		expect(unreadRedirects(allHandlers())).toEqual([]);
+		const redirects = [
+			"NextResponse.redirect(url, code)",
+			"NextResponse.redirect(url, { status: code })",
+			"NextResponse.redirect(url, { status })",
+			"NextResponse.redirect(url, { ...init })",
+		];
+		const handlers = redirects.flatMap((redirect, i) =>
+			handlersInSource(
+				`export async function GET(request: Request) {\n\treturn ${redirect};\n}\n`,
+				`/r${i}`
+			)
+		);
+		expect(unreadRedirects(handlers)).toEqual([
+			"GET /r0",
+			"GET /r1",
+			"GET /r2",
+			"GET /r3",
+		]);
+	});
+
+	it("(g10) a regular expression is not read as a comment or a quote", () => {
+		const kept = [
+			"const url = /https?:\\/\\//; requireAuth();",
+			'return /"/.test(name);',
+			"const slash = /[/]*/;",
+		];
+		for (const code of kept) {
+			expect(stripComments(`${code} // note`)).toBe(`${code}  `);
+		}
+		expect(stripComments("const half = total / 2; // a/b")).toBe(
+			"const half = total / 2;  "
+		);
+	});
+
 	it("(g) sign-in schemes equal those the handler requires", () => {
 		const byKey = new Map(operations());
 		const wrong = allHandlers()
@@ -875,6 +1072,8 @@ describe("the published API description matches the routes", () => {
 		const reads = [
 			"const body = await request.json();",
 			"const form = await request.formData();",
+			"const copy = await request.clone().json();",
+			"const reader = request.body?.getReader();",
 		];
 		const problems = reads.map((read, i) => {
 			const [handler] = handlersInSource(
@@ -883,7 +1082,9 @@ describe("the published API description matches the routes", () => {
 			);
 			return handler ? bodyProblems(handler) : [];
 		});
-		expect(problems.map((list) => list.length > 0)).toEqual([true, true]);
+		expect(problems.map((list) => list.length > 0)).toEqual(
+			reads.map(() => true)
+		);
 	});
 
 	it("(f4) a body read with no table entry, or the wrong schema, is reported", () => {
@@ -934,6 +1135,51 @@ describe("the published API description matches the routes", () => {
 		};
 		expect(handler ? answerFieldProblems(handler, operation) : []).toEqual([
 			"extra is sent but not described",
+			"gone is described but not sent",
+		]);
+	});
+
+	const describing = (...names: string[]) => ({
+		responses: {
+			"200": {
+				content: {
+					"application/json": {
+						schema: {
+							type: "object",
+							properties: Object.fromEntries(names.map((name) => [name, {}])),
+						},
+					},
+				},
+			},
+		},
+	});
+
+	it("(i5) a described field that none of several answers sends is reported", () => {
+		const [handler] = handlersInSource(
+			"export async function GET() {\n\tif (empty) {\n\t\treturn apiSuccess({ name });\n\t}\n\treturn apiSuccess({ name, size });\n}\n",
+			"/machine/x"
+		);
+		expect(
+			handler
+				? answerFieldProblems(handler, describing("name", "size", "gone"))
+				: []
+		).toEqual(["gone is described but not sent"]);
+	});
+
+	it("(i6) a spread answer is compared with its service result's fields", () => {
+		const [handler] = handlersInSource(
+			"export async function POST() {\n\treturn apiSuccess({ success: true, ...result.data });\n}\n",
+			"/cron/purge-trash"
+		);
+		expect(
+			handler
+				? answerFieldProblems(
+						handler,
+						describing("success", "purgedCount", "gone")
+					)
+				: []
+		).toEqual([
+			"cutoffDate is sent but not described",
 			"gone is described but not sent",
 		]);
 	});
@@ -1055,6 +1301,7 @@ describe("the published API description matches the routes", () => {
 	});
 
 	it("(j5) the description cites no internal design record", () => {
+		expect("as the ADRs say").toMatch(DESIGN_RECORD_CITATION);
 		expect(SPEC_TEXT).not.toMatch(DESIGN_RECORD_CITATION);
 	});
 
@@ -1076,7 +1323,23 @@ describe("the published API description matches the routes", () => {
 		expect(neither && canAnswerRateLimited(neither)).toBe(false);
 	});
 
-	it("(j7) the two plain-error routes document only the answers they send, and the import preview its own 400", () => {
+	it("(j8) a rate limit is found through a constant declared with a type", () => {
+		const [handler] = handlersInSource(
+			'const MAP: Record<string, ErrorCode> = { limit: "RATE_LIMITED" };\nexport async function POST() {\n\treturn MAP[code];\n}\n',
+			"/x"
+		);
+		expect(handler && canAnswerRateLimited(handler)).toBe(true);
+	});
+
+	it("(j9) a rate limit is found through a function imported from another lib file", () => {
+		const found = rateLimitedCalls([
+			"export async function takeToken() {\n\treturn apiRateLimited(1);\n}\n",
+			'import { takeToken } from "@/lib/tokens";\nexport async function guardedCall() {\n\tawait takeToken();\n}\n',
+		]);
+		expect(found).toEqual(["takeToken(", "guardedCall("]);
+	});
+
+	it("(j7) the account-link and event-stream routes document only what they send, and the import preview describes its own 400", () => {
 		const paths = SPEC.paths as Record<string, Record<string, Json>>;
 		const link = paths["/auth/link/{provider}"]?.get?.responses as Json;
 		const events = paths["/cases/{id}/events"]?.get?.responses as Json;
