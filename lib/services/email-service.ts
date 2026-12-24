@@ -31,7 +31,7 @@ function renderEmailHeader(): string {
 // when that code looks like a code.
 const PROVIDER_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
-function safeProviderCode(code: unknown): string | undefined {
+export function safeProviderCode(code: unknown): string | undefined {
 	return typeof code === "string" && PROVIDER_CODE_PATTERN.test(code)
 		? code
 		: undefined;

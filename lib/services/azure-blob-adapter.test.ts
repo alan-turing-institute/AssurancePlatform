@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { captureLogs } from "@/src/__tests__/helpers/capture-logs";
 
 /**
  * Unit coverage for the one file that calls the `@azure/storage-blob` SDK
@@ -162,5 +163,72 @@ describe("azureDeleteBlob", () => {
 
 		expect(await azureDeleteBlob(TRAVERSAL_KEY)).toBe(false);
 		expect(blobServiceClientCtor).not.toHaveBeenCalled();
+	});
+});
+
+/** An SDK-shaped failure whose message and stack both carry a marker. */
+function markedError(code: string) {
+	const error = Object.assign(new Error("marker-in-message"), {
+		name: "RestError",
+		statusCode: 403,
+		code,
+	});
+	error.stack = "RestError: marker-in-message\n    at marker-in-stack";
+	return error;
+}
+
+describe("failure log lines", () => {
+	it.each([
+		[
+			"Failed to upload blob",
+			blobClient.uploadData,
+			() => azureUploadBlob(VALID_KEY, Buffer.from("x"), "image/png"),
+		],
+		[
+			"Failed to download blob",
+			blobClient.download,
+			() => azureDownloadBlob(VALID_KEY),
+		],
+		[
+			"Failed to delete blob",
+			blobClient.delete,
+			() => azureDeleteBlob(VALID_KEY),
+		],
+	])("%s logs the class, status and code, and none of the error's text", async (message, sdkCall, run) => {
+		configureAzureEnv();
+		sdkCall.mockRejectedValue(markedError("AuthenticationFailed"));
+		const logs = captureLogs();
+
+		try {
+			await run();
+		} finally {
+			logs.restore();
+		}
+
+		expect(logs.entries).toEqual([
+			expect.objectContaining({
+				msg: message,
+				key: VALID_KEY,
+				errorName: "RestError",
+				statusCode: 403,
+				code: "AuthenticationFailed",
+			}),
+		]);
+		expect(JSON.stringify(logs.entries)).not.toContain("marker-in");
+	});
+
+	it("leaves out a code that is not a short code", async () => {
+		configureAzureEnv();
+		blobClient.delete.mockRejectedValue(markedError("marker-in code, at host"));
+		const logs = captureLogs();
+
+		try {
+			await azureDeleteBlob(VALID_KEY);
+		} finally {
+			logs.restore();
+		}
+
+		expect(logs.entries).toHaveLength(1);
+		expect(JSON.stringify(logs.entries)).not.toContain("marker-in");
 	});
 });

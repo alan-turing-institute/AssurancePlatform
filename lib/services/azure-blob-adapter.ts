@@ -12,8 +12,10 @@ import {
 	BlobServiceClient,
 	StorageSharedKeyCredential,
 } from "@azure/storage-blob";
+import { errorClassName } from "@/lib/error-class-name";
 import { logger } from "@/lib/logger";
 import { isValidMediaKey } from "@/lib/media-key";
+import { safeProviderCode } from "@/lib/services/email-service";
 
 const log = logger.child({ service: "azure-blob-adapter" });
 
@@ -42,6 +44,31 @@ function isBlobNotFoundError(error: unknown): boolean {
 		"statusCode" in error &&
 		(error as { statusCode?: number }).statusCode === 404
 	);
+}
+
+/**
+ * What a log line may say about a failed call: the error's class, its HTTP
+ * status and its short code. The message and stack are left out, because the
+ * service's answer can name the storage account and describe how the request
+ * was signed.
+ */
+function failureFields(error: unknown): Record<string, unknown> {
+	const fields: Record<string, unknown> = {
+		errorName: errorClassName(error),
+	};
+	try {
+		const { statusCode, code } = error as {
+			statusCode?: unknown;
+			code?: unknown;
+		};
+		if (typeof statusCode === "number") {
+			fields.statusCode = statusCode;
+		}
+		fields.code = safeProviderCode(code);
+	} catch {
+		// Nothing more can be read from this value.
+	}
+	return fields;
 }
 
 async function streamToBuffer(
@@ -76,7 +103,7 @@ export async function azureUploadBlob(
 			.uploadData(data, { blobHTTPHeaders: { blobContentType: contentType } });
 		return true;
 	} catch (error) {
-		log.error("Failed to upload blob", { key, error });
+		log.error("Failed to upload blob", { key, ...failureFields(error) });
 		return false;
 	}
 }
@@ -103,7 +130,7 @@ export async function azureDownloadBlob(
 		if (isBlobNotFoundError(error)) {
 			return null;
 		}
-		log.error("Failed to download blob", { key, error });
+		log.error("Failed to download blob", { key, ...failureFields(error) });
 		return null;
 	}
 }
@@ -124,7 +151,7 @@ export async function azureDeleteBlob(key: string): Promise<boolean> {
 		if (isBlobNotFoundError(error)) {
 			return true;
 		}
-		log.error("Failed to delete blob", { key, error });
+		log.error("Failed to delete blob", { key, ...failureFields(error) });
 		return false;
 	}
 }
