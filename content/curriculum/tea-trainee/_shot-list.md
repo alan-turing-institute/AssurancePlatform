@@ -5,6 +5,7 @@ The code establishes controls and routes, but precise layout needs a visual chec
 
 The current pictures were taken at 1280 pixels wide in the light theme, at device scale 2.
 Each file is therefore twice the pixel size of what it shows on screen.
+The site shows pictures in this folder at half their file size, so capture every one at device scale 2.
 They use one practice account (`practice_trainee`) and a second one (`practice_reviewer`) for the shared-case frames.
 Dialogs taller than the screen were captured with a taller window, except the Export Case dialog, which still scrolls (see m2-09).
 Requests to anything other than the local server were blocked during capture.
