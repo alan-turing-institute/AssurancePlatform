@@ -88,6 +88,20 @@ export async function waitForLockWait(
 }
 
 /**
+ * Asks for an element's row from the test's own side of a forced deadlock, so
+ * that the other side is the one ended. Postgres ends the transaction whose
+ * deadlock check finds the cycle, and this one does not check for 20 seconds.
+ * The setting ends with the transaction. Only a superuser may set it.
+ */
+export async function lockElementRowAsDeadlockSurvivor(
+	tx: TestTransactionClient,
+	elementId: string
+): Promise<void> {
+	await tx.$executeRaw`SET LOCAL deadlock_timeout = '20s'`;
+	await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${elementId} FOR UPDATE`;
+}
+
+/**
  * Whether no transaction holds a lock on the element's row: asks for the lock
  * with NOWAIT, which fails at once when another transaction has the row.
  */

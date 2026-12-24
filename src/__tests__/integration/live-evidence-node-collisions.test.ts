@@ -22,6 +22,7 @@ import {
 } from "../utils/live-node-kit";
 import { createTestUser } from "../utils/prisma-factories";
 import {
+	lockElementRowAsDeadlockSurvivor,
 	type TestTransactionClient,
 	waitForLockWait,
 } from "../utils/row-lock-test-utils";
@@ -122,7 +123,7 @@ describe("two people changing a claim and its node in opposite orders", () => {
 
 		const result = await collide(world, node?.id ?? "", step, async (tx) => {
 			// The other transaction now wants the claim this step already holds: a deadlock.
-			await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${world.claim.id} FOR UPDATE`;
+			await lockElementRowAsDeadlockSurvivor(tx, world.claim.id);
 		});
 
 		expectTryAgain(result);
@@ -142,7 +143,7 @@ describe("two people changing a claim and its node in opposite orders", () => {
 			node?.id ?? "",
 			RETIRE_REMOVE,
 			async (tx) => {
-				await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${world.claim.id} FOR UPDATE`;
+				await lockElementRowAsDeadlockSurvivor(tx, world.claim.id);
 			}
 		);
 		expectTryAgain(first);
@@ -409,7 +410,7 @@ describe("the paths that reuse or replace a node wait for it too", () => {
 			node?.id ?? "",
 			ACCEPT_AGAIN,
 			async (tx) => {
-				await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${world.claim.id} FOR UPDATE`;
+				await lockElementRowAsDeadlockSurvivor(tx, world.claim.id);
 			}
 		);
 
@@ -454,7 +455,7 @@ describe("the paths that reuse or replace a node wait for it too", () => {
 			node?.id ?? "",
 			ADD_NODE,
 			async (tx) => {
-				await tx.$queryRaw`SELECT id FROM assurance_elements WHERE id = ${world.claim.id} FOR UPDATE`;
+				await lockElementRowAsDeadlockSurvivor(tx, world.claim.id);
 			}
 		);
 
