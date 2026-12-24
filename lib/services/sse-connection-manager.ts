@@ -6,6 +6,7 @@
  */
 
 import { logger } from "@/lib/logger";
+import type { PluginEventType } from "@/lib/plugins/manifest";
 
 const log = logger.child({ component: "sse-connection-manager" });
 
@@ -22,10 +23,8 @@ export type SSEEventType =
 	| "element:detached"
 	| "element:moved"
 	| "permission:changed"
-	// Plugin-emitted events are namespaced (ADR 0002 v2 §2.5). The health
-	// plugin emits this AFTER its evidence-append write transaction commits,
-	// never from inside it, and never on a failed write.
-	| "tea.health/state-changed";
+	// A plugin's own messages, each listed in its manifest entry.
+	| PluginEventType;
 
 export interface SSEEvent {
 	caseId: string;

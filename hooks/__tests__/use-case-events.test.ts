@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PLUGIN_MANIFEST } from "@/lib/plugins/manifest";
 import type { SSEEvent } from "@/lib/services/sse-connection-manager";
 import {
 	CASE_EVENT_TYPES,
@@ -99,6 +100,27 @@ describe("useCaseEvents — SSE listener registration", () => {
 		for (const eventType of CASE_EVENT_TYPES) {
 			expect(instance?.hasListenerFor(eventType)).toBe(true);
 		}
+	});
+
+	it("lists the core names plus every name a plugin declares in the manifest", () => {
+		expect(CASE_EVENT_TYPES).toEqual([
+			"case:updated",
+			"comment:created",
+			"comment:updated",
+			"comment:deleted",
+			"element:created",
+			"element:updated",
+			"element:deleted",
+			"element:restored",
+			"element:attached",
+			"element:detached",
+			"element:moved",
+			"permission:changed",
+			...PLUGIN_MANIFEST.flatMap((entry) => entry.events ?? []),
+		]);
+		// The line above holds for an empty manifest list too, so the one
+		// plugin message is also named here.
+		expect(CASE_EVENT_TYPES).toContain("tea.health/state-changed");
 	});
 
 	it("registers a listener for the health plugin's namespaced event type specifically", () => {

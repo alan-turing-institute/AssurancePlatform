@@ -27,6 +27,9 @@ export type PluginSurface =
 	| "settings-section"
 	| "events"; // namespaced SSE event types
 
+/** A live-update message a plugin sends, written `<plugin id>/<name>`. */
+export type PluginEventType = `${string}/${string}`;
+
 export interface PluginManifestEntry {
 	/**
 	 * Whether a user who has never set this plugin gets it on. Absent means
@@ -50,6 +53,11 @@ export interface PluginManifestEntry {
 	 * link when this is set and omits it when it is absent.
 	 */
 	readonly docsPath?: string;
+	/**
+	 * Every live-update message the plugin sends. The browser listens only for
+	 * the names listed here, so a message left out is never received.
+	 */
+	readonly events?: readonly PluginEventType[];
 	/** Namespace, e.g. "tea.health" — matches `PluginData.pluginId` / `PluginState.pluginId`. */
 	readonly id: string;
 	readonly name: string;
@@ -86,6 +94,7 @@ export const PLUGIN_MANIFEST: readonly PluginManifestEntry[] = [
 			"settings-section",
 			"events",
 		],
+		events: ["tea.health/state-changed"],
 		description:
 			"Shows whether the evidence behind each property claim is still holding. Automated checks — for example a monitoring pipeline running against a digital twin — send results to TEA; the plugin turns them into a badge on the claim and a log you can inspect. Results never change your case: it changes only when you accept a check for a claim, which can add one evidence node under the claim that shows its current result.",
 		docsPath: "/docs/technical-guide/architecture/health-plugin",

@@ -64,6 +64,15 @@ The attribute is removed once the picture is taken, whether or not it succeeded.
 An SVG image is markup, so its file has `data-appearance`, `data-faded`, `data-plugin-display`, `data-derived-display`, `data-drawn-content` and `data-capturing` taken out of it.
 The export is refused, with a message that offers a PNG instead, if the image comes back in a form that cannot be cleaned.
 
+## Declare a live-update message
+
+An open case receives live updates over one event stream, and a plugin can send its own messages on it.
+Name each message `<plugin id>/<name>`, such as `tea.health/state-changed`, and list it under `events` in the plugin's manifest entry, with `events` among its surfaces.
+Server code sends it with `emitSSEEvent` in `lib/services/sse-connection-manager.ts`, after the write it reports has committed.
+Browser code in the plugin reads it through the `useCaseEvents` hook and checks the event's type.
+The browser listens for the core names and every name in the manifest, so a message left out of the manifest is never received, and nothing reports an error.
+The canvas does not read the case again after a plugin's message.
+
 ## Store plugin state
 
 `PluginState` stores a plugin's enablement and settings for each account.
