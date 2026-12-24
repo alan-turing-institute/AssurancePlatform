@@ -212,6 +212,27 @@ function refuseUnusableResults(results: BaselineRunResult[]): void {
 	}
 }
 
+/** Adds one result's kinds and layout shift to `entry`, changing it in place. */
+function addResultToEntry(entry: BaselineEntry, r: BaselineRunResult): void {
+	for (const [rule, kinds] of Object.entries(r.axe.violations)) {
+		const found = (entry.violations[rule] ?? []) as string[];
+		entry.violations[rule] = [...new Set([...found, ...kinds])].sort();
+	}
+	entry.cls = Math.max(entry.cls, roundCls(r.cls));
+}
+
+/** Removes from `baseline`, in place, the entries that `isServed` says no page can use. */
+function dropUnservedEntries(
+	baseline: Baseline,
+	isServed: (key: string) => boolean
+): void {
+	for (const key of Object.keys(baseline)) {
+		if (!isServed(key)) {
+			delete baseline[key];
+		}
+	}
+}
+
 /**
  * Folds a run's results into an existing baseline. Refuses (throws) when any
  * result is unusable (see refuseUnusableResults).
@@ -238,19 +259,11 @@ export function mergeBaseline(
 			? (merged[key] as BaselineEntry)
 			: { violations: {}, cls: lowerCls ? 0 : (existing[key]?.cls ?? 0) };
 		replaced.add(key);
-		for (const [rule, kinds] of Object.entries(r.axe.violations)) {
-			const found = (entry.violations[rule] ?? []) as string[];
-			entry.violations[rule] = [...new Set([...found, ...kinds])].sort();
-		}
-		entry.cls = Math.max(entry.cls, roundCls(r.cls));
+		addResultToEntry(entry, r);
 		merged[key] = entry;
 	}
 	if (isServed) {
-		for (const key of Object.keys(merged)) {
-			if (!isServed(key)) {
-				delete merged[key];
-			}
-		}
+		dropUnservedEntries(merged, isServed);
 	}
 	return merged;
 }
