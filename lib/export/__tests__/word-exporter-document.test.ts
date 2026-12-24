@@ -13,6 +13,7 @@ import {
 	docxSections,
 	paragraphTexts,
 } from "@/src/__tests__/utils/export-docx-kit";
+import { invalidDateReason } from "@/src/__tests__/utils/invalid-date-reason";
 import { WordExporter } from "../exporters/word-exporter";
 import type {
 	ContentBlock,
@@ -345,7 +346,7 @@ describe("WordExporter result", () => {
 
 		expect(result).toStrictEqual({
 			success: false,
-			error: "Word export failed: Invalid time value",
+			error: `Word export failed: ${invalidDateReason()}`,
 		});
 	});
 });

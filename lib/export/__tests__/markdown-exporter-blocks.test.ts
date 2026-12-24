@@ -4,6 +4,7 @@ import {
 	exportDocument,
 	exportSection,
 } from "@/src/__tests__/utils/export-document-kit";
+import { invalidDateReason } from "@/src/__tests__/utils/invalid-date-reason";
 import { MarkdownExporter } from "../exporters/markdown-exporter";
 import type { ContentBlock, RenderedDocument, RenderedSection } from "../types";
 
@@ -63,7 +64,7 @@ describe("MarkdownExporter result", () => {
 
 		expect(result).toStrictEqual({
 			success: false,
-			error: "Markdown export failed: Invalid time value",
+			error: `Markdown export failed: ${invalidDateReason()}`,
 		});
 	});
 });

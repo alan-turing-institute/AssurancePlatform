@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { setUpPdfBuffers } from "@/src/__tests__/utils/export-pdf-kit";
+import { invalidDateReason } from "@/src/__tests__/utils/invalid-date-reason";
 import { PDFExporter } from "../exporters/pdf-exporter";
 import type { RenderedDocument, RenderedSection } from "../types";
 
@@ -136,7 +137,7 @@ describe("PDFExporter", () => {
 
 			expect(result).toStrictEqual({
 				success: false,
-				error: "PDF export failed: Invalid time value",
+				error: `PDF export failed: ${invalidDateReason()}`,
 			});
 		});
 
