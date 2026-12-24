@@ -3,7 +3,7 @@ import { renderWithoutProviders } from "@/src/__tests__/utils/test-utils";
 import { PluginSettingsSlot } from "../plugin-settings-slot";
 
 describe("PluginSettingsSlot", () => {
-	it("renders nothing when no plugin has registered into the slot (1.0 has no consumers yet)", () => {
+	it("renders nothing when no plugin has registered into the slot", () => {
 		const { container } = renderWithoutProviders(
 			<PluginSettingsSlot pluginId="tea.health" />
 		);
