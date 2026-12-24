@@ -184,11 +184,32 @@ function serialiseValue(value: unknown, seen: WeakSet<object>): unknown {
 		seen.add(value);
 		const result: Record<string, unknown> = {};
 		for (const [key, val] of Object.entries(value)) {
-			result[key] = serialiseValue(val, seen);
+			setOwnKey(result, key, serialiseValue(val, seen));
 		}
 		return result;
 	}
 	return value;
+}
+
+/**
+ * Sets an own key on `target`. A plain assignment to `__proto__` would change
+ * the object's prototype and lose the value from the entry.
+ */
+function setOwnKey(
+	target: Record<string, unknown>,
+	key: string,
+	value: unknown
+): void {
+	if (key === "__proto__") {
+		Object.defineProperty(target, key, {
+			value,
+			enumerable: true,
+			writable: true,
+			configurable: true,
+		});
+		return;
+	}
+	target[key] = value;
 }
 
 function serialiseFields(
@@ -197,24 +218,24 @@ function serialiseFields(
 	const seen = new WeakSet<object>();
 	const result: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(fields)) {
-		result[key] = serialiseValue(value, seen);
+		setOwnKey(result, key, serialiseValue(value, seen));
 	}
 	return result;
 }
 
 const RESERVED_LOGGER_KEYS = ["ts", "level", "msg", "component"] as const;
-type ReservedLoggerKey = (typeof RESERVED_LOGGER_KEYS)[number];
 
 /**
  * Renames any of `keys` that are present in `fields` to `caller_<key>`, so
  * the entry's own reserved values can be written afterwards without a
  * caller value silently overwriting them — and without silently dropping
- * the caller's original value either. Returns `fields` unchanged (same
- * reference) when none of `keys` are present.
+ * the caller's original value either. When `caller_<key>` is in use too,
+ * further `caller_` prefixes are added until the name is free. Returns
+ * `fields` unchanged (same reference) when none of `keys` are present.
  */
-function namespaceReservedKeys(
+export function namespaceReservedKeys(
 	fields: Record<string, unknown>,
-	keys: readonly ReservedLoggerKey[]
+	keys: readonly string[]
 ): Record<string, unknown> {
 	let result = fields;
 	for (const key of keys) {
@@ -222,7 +243,11 @@ function namespaceReservedKeys(
 			if (result === fields) {
 				result = { ...fields };
 			}
-			result[`caller_${key}`] = result[key];
+			let name = `caller_${key}`;
+			while (name in result) {
+				name = `caller_${name}`;
+			}
+			result[name] = result[key];
 			delete result[key];
 		}
 	}

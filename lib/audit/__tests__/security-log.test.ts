@@ -93,4 +93,20 @@ describe("logSecurityEvent", () => {
 			level: "error",
 		});
 	});
+
+	it("keeps its own level when metadata.level collides, under caller_level", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+
+		logSecurityEvent({
+			event: "some_event",
+			severity: "high",
+			metadata: { level: "spoofed" },
+		});
+
+		expect(entries[0]).toMatchObject({
+			level: "error",
+			caller_level: "spoofed",
+		});
+	});
 });

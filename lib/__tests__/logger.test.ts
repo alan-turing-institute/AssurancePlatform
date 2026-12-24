@@ -20,6 +20,19 @@ function levelsWritten(): string[] {
 	return entries.map((entry) => entry.level);
 }
 
+/** An entry's level and message, and whether its `ts` is an ISO date. */
+function ownValues(entry: LogEntry | undefined) {
+	const ts = String(entry?.ts);
+	return {
+		level: entry?.level,
+		msg: entry?.msg,
+		isoTime: !Number.isNaN(Date.parse(ts)) && new Date(ts).toISOString() === ts,
+	};
+}
+
+/** What `ownValues` gives for `logger.info("hello")`. */
+const OWN_VALUES = { level: "info", msg: "hello", isoTime: true };
+
 /** Runs `fn` against the default sink and returns each line written to stdout. */
 function stdoutLines(fn: () => void): string[] {
 	resetLogSink();
@@ -497,7 +510,7 @@ describe("logger", () => {
 
 		logger.info("hello", { [key]: "spoofed" });
 
-		expect(entries[0]?.[key]).not.toBe("spoofed");
+		expect(ownValues(entries[0])).toStrictEqual(OWN_VALUES);
 		expect(entries[0]?.[`caller_${key}`]).toBe("spoofed");
 	});
 
@@ -512,8 +525,38 @@ describe("logger", () => {
 		const child = logger.child({ [key]: "spoofed" });
 		child.info("hello");
 
-		expect(entries[0]?.[key]).not.toBe("spoofed");
+		expect(ownValues(entries[0])).toStrictEqual(OWN_VALUES);
 		expect(entries[0]?.[`caller_${key}`]).toBe("spoofed");
+	});
+
+	it("keeps both values when the caller_ name is already in use", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+
+		logger.info("hello", { level: "a", caller_level: "b" });
+
+		expect(entries[0]).toMatchObject({
+			level: "info",
+			caller_level: "b",
+			caller_caller_level: "a",
+		});
+	});
+
+	it("keeps a key named __proto__, at the top level and nested", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const parsed = JSON.parse('{"__proto__":{"x":1},"ok":true}');
+
+		const lines = stdoutLines(() => {
+			logger.info("top", parsed);
+			logger.info("nested", { data: parsed });
+		});
+
+		const [top, nested] = lines.map((line) => JSON.parse(line));
+		expect(top.ok).toBe(true);
+		expect(nested.data.ok).toBe(true);
+		for (const line of lines) {
+			expect(line).toContain('"__proto__":{"x":1}');
+		}
 	});
 
 	it("keeps a bound component when a per-call field collides, under caller_component", () => {
