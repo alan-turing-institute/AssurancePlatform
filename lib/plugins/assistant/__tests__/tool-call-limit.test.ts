@@ -167,10 +167,20 @@ describe("createCaseTools: the cap on one reply's tool calls", () => {
 
 	it("refuses every tool once the reply has used its calls", async () => {
 		vi.stubEnv("TECHNIQUES_MCP_URL", "http://techniques.test/mcp");
-		const tools = createCaseTools("u", "c", {
+		// Every option is required here, so a new one must be set before this type checks.
+		const everyOption: Required<
+			NonNullable<Parameters<typeof createCaseTools>[2]>
+		> = {
 			claimHealth: true,
+			models: {
+				connection: () => Promise.resolve(null),
+				roles: () => Promise.resolve(null),
+			},
+			replyDeadline: Date.now() + 60_000,
+			selection: null,
 			suggestions: true,
-		});
+		};
+		const tools = createCaseTools("u", "c", everyOption);
 		for (let index = 0; index < MAX_TOOL_CALLS_PER_REPLY; index += 1) {
 			await tools.read_case.execute?.({}, options);
 		}
