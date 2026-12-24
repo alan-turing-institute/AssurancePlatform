@@ -38,12 +38,6 @@ const nextConfig = {
 		remotePatterns: [
 			{
 				protocol: "https",
-				hostname: "teastorageaccount.blob.core.windows.net",
-				port: "",
-				pathname: "**/*",
-			},
-			{
-				protocol: "https",
 				hostname: "images.unsplash.com",
 				port: "",
 				pathname: "**/*",

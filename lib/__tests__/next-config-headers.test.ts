@@ -13,6 +13,7 @@ interface HeaderRule {
 
 interface LoadedConfig {
 	headers?: () => Promise<HeaderRule[]>;
+	images?: { remotePatterns?: { hostname: string }[] };
 }
 
 interface Policy {
@@ -29,6 +30,7 @@ const SCHEME_ONLY_SOURCE = /^[a-z]+:$/;
 
 let rules: HeaderRule[] = [];
 let headersIsAFunction = false;
+let imageHosts: string[] = [];
 
 beforeAll(async () => {
 	const configPath = "../../next.config.mjs";
@@ -37,6 +39,9 @@ beforeAll(async () => {
 	};
 	headersIsAFunction = typeof loaded.default.headers === "function";
 	rules = (await loaded.default.headers?.()) ?? [];
+	imageHosts = (loaded.default.images?.remotePatterns ?? []).map(
+		(pattern) => pattern.hostname
+	);
 });
 
 function policyHeaders(rule: HeaderRule) {
@@ -70,6 +75,12 @@ function parsePolicy(policy: string): Policy {
 function theSentPolicy(): Policy {
 	return parsePolicy(policiesForAllPaths()[0] ?? "");
 }
+
+describe("next.config images", () => {
+	it("lets the image resizer fetch from one outside host only", () => {
+		expect(imageHosts).toEqual(["images.unsplash.com"]);
+	});
+});
 
 describe("next.config headers", () => {
 	it("defines headers() and returns rules", () => {
