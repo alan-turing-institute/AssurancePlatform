@@ -574,6 +574,34 @@ describe("POST /api/cases/[id]/assistant — bounds and roles", () => {
 		expect(JSON.stringify(failures)).not.toContain("What does G1 claim?");
 		consoleError.mockRestore();
 	});
+
+	it("logs the name unknown for a stream error whose name is free text", async () => {
+		const { owner, testCase } = await setup();
+		await configure(owner.id);
+		mockModel.current = new MockLanguageModelV3({
+			doStream: () =>
+				Promise.reject(
+					Object.assign(new Error("x"), {
+						name: "key sk-live-1 at db.internal",
+					})
+				),
+		});
+		await mockAuth(owner.id, owner.username, owner.email);
+		const logs = captureLogs();
+
+		try {
+			await (await post(testCase.id)).text();
+		} finally {
+			logs.restore();
+		}
+
+		const failures = logs.entries.filter(
+			(e) => e.msg === "Assistant stream failed"
+		);
+		expect(failures).toHaveLength(1);
+		expect(failures[0]).toMatchObject({ errorName: "unknown" });
+		expect(JSON.stringify(failures)).not.toContain("db.internal");
+	});
 });
 
 describe("POST /api/cases/[id]/assistant — file parts", () => {

@@ -178,6 +178,42 @@ describe("read_claim_health: what a claim reports", () => {
 		expect(JSON.stringify(logged)).not.toContain("db.internal");
 	});
 
+	it.each([
+		[
+			"a name getter that throws",
+			Object.defineProperty(new Error("x"), "name", {
+				get() {
+					throw new Error("key sk-live-1 at db.internal");
+				},
+			}),
+		],
+		[
+			"a name that is free text",
+			Object.assign(new Error("x"), { name: "key sk-live-1 at db.internal" }),
+		],
+	])("still answers, and logs the name unknown, when the node read fails with %s", async (_case, error) => {
+		const logged: LogEntry[] = [];
+		setLogSink((entry) => logged.push(entry));
+		vi.stubEnv("LOG_LEVEL", "debug");
+		vi.mocked(readClaimEvidenceNodes).mockRejectedValue(error);
+
+		let result: unknown;
+		try {
+			result = await read();
+		} finally {
+			resetLogSink();
+			vi.unstubAllEnvs();
+		}
+
+		expect(result).toMatchObject({ found: true, claims: [{ id: "p1" }] });
+		expect((result as { claims: object[] }).claims[0]).not.toHaveProperty(
+			"evidenceNode"
+		);
+		expect(logged).toHaveLength(1);
+		expect(logged[0]).toMatchObject({ errorName: "unknown" });
+		expect(JSON.stringify(logged)).not.toContain("db.internal");
+	});
+
 	it("gives the time of the read as YYYY-MM-DD HH:MM:SS UTC", async () => {
 		const before = Math.floor(Date.now() / 1000) * 1000;
 		const result = (await read()) as { checkedAt: string };

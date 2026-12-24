@@ -1,3 +1,4 @@
+import { errorClassName } from "@/lib/error-class-name";
 import { logger } from "@/lib/logger";
 import { HEALTH_PLUGIN_ID } from "@/lib/services/health-claim-access";
 import { caseHasHealthStatus } from "@/lib/services/health-status-service";
@@ -37,7 +38,7 @@ export async function claimHealthAvailability(
 		return (await caseHasHealthStatus(caseId)) ? "available" : "no-results";
 	} catch (error) {
 		log.warn("Claim health availability check failed; offering the tool", {
-			errorName: error instanceof Error ? error.name : "unknown",
+			errorName: errorClassName(error),
 		});
 		return "available";
 	}

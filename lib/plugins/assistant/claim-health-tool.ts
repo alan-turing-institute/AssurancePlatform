@@ -173,7 +173,7 @@ async function liveEvidenceNodes(caseId: string): Promise<Map<string, string>> {
 		);
 	} catch (error) {
 		log.warn("Claim health could not read evidence nodes; answering without", {
-			errorName: error instanceof Error ? error.name : "unknown",
+			errorName: errorClassName(error),
 		});
 		return new Map();
 	}

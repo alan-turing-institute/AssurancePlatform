@@ -1,9 +1,4 @@
-import {
-	decryptToken,
-	encryptToken,
-	TokenEncryptionUnavailableError,
-} from "@/lib/auth/token-encryption";
-import { logger } from "@/lib/logger";
+import { decryptToken, encryptToken } from "@/lib/auth/token-encryption";
 import {
 	CONNECTION_TYPES,
 	connectionTypeCanDo,
@@ -18,6 +13,7 @@ import {
 	isPrintableAscii,
 } from "@/lib/models/key-characters";
 import { prisma } from "@/lib/prisma";
+import { failure } from "@/lib/services/model-connection-failure";
 import { Prisma } from "@/src/generated/prisma";
 
 /**
@@ -38,8 +34,6 @@ import { Prisma } from "@/src/generated/prisma";
  * response without reading the message. A failure the user did not cause (the
  * database, say) has a message and no code.
  */
-
-const log = logger.child({ component: "model-connection-service" });
 
 /** Why the service refused a request. */
 export type ModelServiceErrorCode =
@@ -190,26 +184,6 @@ function toSummary(row: SummaryRow): ConnectionSummary {
 		baseUrl: effectiveBaseUrl(row.type, row.baseUrl),
 		hasKey: row.apiKeyEncrypted !== null,
 	};
-}
-
-/**
- * Turns an unexpected failure into the service's generic error. A missing
- * encryption key is rethrown for the caller to map. Only the error's class and
- * code are logged: a Prisma error message can echo the arguments of the failed
- * call, which include the encrypted key.
- */
-function failure(action: string, error: unknown): ModelServiceError {
-	if (error instanceof TokenEncryptionUnavailableError) {
-		throw error;
-	}
-	log.error(`Failed to ${action}`, {
-		errorName: error instanceof Error ? error.name : "unknown",
-		errorCode:
-			error instanceof Prisma.PrismaClientKnownRequestError
-				? error.code
-				: undefined,
-	});
-	return { error: `Failed to ${action}` };
 }
 
 function isForeignKeyViolation(error: unknown): boolean {

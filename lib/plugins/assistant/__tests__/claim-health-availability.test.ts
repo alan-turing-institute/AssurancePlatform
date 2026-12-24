@@ -40,4 +40,35 @@ describe("claimHealthAvailability", () => {
 		});
 		expect(JSON.stringify(logged)).not.toContain("db.internal");
 	});
+
+	it.each([
+		[
+			"a name getter that throws",
+			Object.defineProperty(new Error("x"), "name", {
+				get() {
+					throw new Error("key sk-live-1 at db.internal");
+				},
+			}),
+		],
+		[
+			"a name that is free text",
+			Object.assign(new Error("x"), { name: "key sk-live-1 at db.internal" }),
+		],
+	])("offers the tool, and logs the name unknown, for an error with %s", async (_case, error) => {
+		const logged: LogEntry[] = [];
+		setLogSink((entry) => logged.push(entry));
+		vi.stubEnv("LOG_LEVEL", "debug");
+		vi.mocked(caseHasHealthStatus).mockRejectedValue(error);
+
+		try {
+			expect(await claimHealthAvailability("u", "c")).toBe("available");
+		} finally {
+			resetLogSink();
+			vi.unstubAllEnvs();
+		}
+
+		expect(logged).toHaveLength(1);
+		expect(logged[0]).toMatchObject({ errorName: "unknown" });
+		expect(JSON.stringify(logged)).not.toContain("db.internal");
+	});
 });
