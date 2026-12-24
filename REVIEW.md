@@ -4,11 +4,12 @@ This file lists what a reviewer checks on every pull request to this repository.
 It adds to `AGENTS.md`, which holds the conventions, so read that first.
 Style the linter enforces is not a review finding.
 
-Each rule below comes from defects that reached review more than once.
+Each rule below guards against a kind of defect that the automatic checks can miss.
 For each finding, give the file and line, the problem, why it matters, and a fix or a script that shows it.
+Judge what the change adds or alters; code that already broke a rule is not a finding on it.
 
 Most rules can be checked by reading the diff.
-Rules marked **(run)** need a test or CI result, so ask the author for the evidence or run it yourself.
+Rules marked **(run)** need a test, CI or command result, so ask the author for the evidence or run it yourself.
 
 ## 1. Authorisation on every data path
 
@@ -29,7 +30,7 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
   Playwright's failure artefacts record typed form values.
   CI strips traces and error context before uploading artefacts, but that is a backstop, not a reason to relax this rule.
 - Error messages returned to clients do not reveal whether a resource exists or who owns it.
-- An outside service's failure (a model provider, a sign-in provider, storage, email) is logged by its error class and its status or code, never by its message and never as the whole error object.
+- An outside service's failure (a model provider, a sign-in provider, file storage, email) is logged by its error class and its status or code, never by its message and never as the whole error object.
   The message is the service's own text, and it can quote a key, an address or a person's data.
 - Text written by a user or a model is drawn as plain text, or through the shared rendering settings in `lib/plugins/assistant/reply-markdown.ts`.
   For a new renderer, or a new plugin in that one, check each step that runs after the sanitiser (diagrams, formulae, code) for requests to other sites, raw HTML and links that open without confirmation, and ask for a test with hostile input for each.
@@ -39,7 +40,7 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - When a schema accepts a new field, trace it through every hand-written object or allowlist between validation and the database write.
   Schema acceptance does not prove persistence.
 - In forms, check that new controls forward `ref` and are registered, so focus and validation reach them.
-- A form that edits stored data sends back unchanged every stored value it does not show or cannot offer as a choice.
+- Saving a form that edits stored data leaves unchanged every stored value it does not show or cannot offer as a choice.
   A test loads such a value, saves without an edit and finds the stored data the same.
 - A number or duration that comes from outside TEA and is used in date arithmetic has an upper limit in its schema, and a test at the limit and just above it.
 
@@ -49,9 +50,10 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - A caught error inside a transaction leaves Postgres in an aborted state.
   Retrying inside the same transaction needs a savepoint, not only a JavaScript `try`/`catch`.
 - A foreign-key or unique-constraint failure inside a transaction must produce a clear error, not a generic rollback.
-- A new or re-pointed foreign key has an index that begins with its column, and a new query that runs for every request, session or batch on a table that grows names the index it uses.
+- A new or re-pointed foreign key has an index that begins with its column.
   Postgres does not index a foreign key by itself, and without one each delete of the referenced row reads the whole table.
-  For a query, ask for the `EXPLAIN` output **(run)**.
+- For a new query that runs for every request, session or batch on a table that grows, the pull request names the index the query uses.
+  Ask for the `EXPLAIN` output, taken on a table of realistic size or with `enable_seqscan` off **(run)**: on a small table Postgres often reads the whole table even when an index exists.
 
 ## 5. Tests that can fail
 
@@ -109,3 +111,4 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 
 - The timeout passed to `streamText` covers the whole reply, tool calls included.
   A tool's own wait must fit inside what is left of it.
+  A tool is given the reply's cut-off time as `replyDeadline`, in epoch milliseconds, which `createCaseTools` receives in its options and passes on.
