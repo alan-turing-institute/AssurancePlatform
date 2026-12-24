@@ -163,16 +163,66 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Prisma's codes for a connection that failed: rejected credentials,
+ * unreachable server, missing database, denied access and closed connection.
+ * The text of these errors can name the database's address and account.
+ */
+const CONNECTION_FAILURE_CODES = new Set([
+	"P1000",
+	"P1001",
+	"P1003",
+	"P1010",
+	"P1017",
+]);
+
+/** A stack line that points at a position in a file. */
+const STACK_FRAME = /^\s+at .*:\d+:\d+\)?$/;
+
+/** The error's code when it reports a failed connection. Never throws. */
+function connectionFailureCode(error: Error): string | undefined {
+	try {
+		const { code } = error as { code?: unknown };
+		return typeof code === "string" && CONNECTION_FAILURE_CODES.has(code)
+			? code
+			: undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * For a failed database connection, the message is replaced and the stack is
+ * cut down to its frames, since the message is repeated at the head of the
+ * stack and can run over several lines.
+ */
+function serialiseError(error: Error): Record<string, unknown> {
+	const code = connectionFailureCode(error);
+	if (code === undefined) {
+		return { name: error.name, message: error.message, stack: error.stack };
+	}
+	return {
+		name: error.name,
+		code,
+		message: "Database connection failed",
+		stack: error.stack
+			?.split("\n")
+			.filter((line) => STACK_FRAME.test(line))
+			.join("\n"),
+	};
+}
+
+/**
  * Serialises `Error` instances anywhere in a value to `{name, message,
- * stack}`, and `BigInt`s to strings (`JSON.stringify` throws on a raw
- * `BigInt`, and there's no upside to waiting for the sink to find that out).
+ * stack}` (see `serialiseError`), and `BigInt`s to strings (`JSON.stringify`
+ * throws on a raw `BigInt`, and there's no upside to waiting for the sink to
+ * find that out).
  */
 function serialiseValue(value: unknown, seen: WeakSet<object>): unknown {
 	if (typeof value === "bigint") {
 		return value.toString();
 	}
 	if (value instanceof Error) {
-		return { name: value.name, message: value.message, stack: value.stack };
+		return serialiseError(value);
 	}
 	if (Array.isArray(value)) {
 		return value.map((item) => serialiseValue(item, seen));

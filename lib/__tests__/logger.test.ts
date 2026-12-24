@@ -10,6 +10,7 @@ function capture(): LogEntry[] {
 }
 
 const ALL_LEVELS = ["debug", "info", "warn", "error"] as const;
+const FIRST_LINE_IS_FRAME = /^ +at /;
 
 /** Logs one message at each level and returns the levels that were written. */
 function levelsWritten(): string[] {
@@ -639,5 +640,68 @@ describe("logger", () => {
 			process.stdout.write = originalWrite;
 			consoleInfoSpy.mockRestore();
 		}
+	});
+});
+
+describe("logger database connection errors", () => {
+	afterEach(() => {
+		resetLogSink();
+		vi.unstubAllEnvs();
+	});
+
+	/** Logs an error shaped as the database client's, and returns its field. */
+	function loggedError(code: string): Record<string, string> {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+		const error = Object.assign(
+			new Error(
+				"\nInvalid `prisma.user.findMany()` invocation:\n\n\nCan't reach database server at db.internal:5432"
+			),
+			{ code }
+		);
+
+		logger.error("failed", { context: { error } });
+
+		return (entries[0]?.context as { error: Record<string, string> }).error;
+	}
+
+	it.each([
+		"P1000",
+		"P1001",
+		"P1003",
+		"P1010",
+		"P1017",
+	])("writes %s with a fixed message and only the frames of the stack", (code) => {
+		const written = loggedError(code);
+
+		expect(written).toStrictEqual({
+			name: "Error",
+			code,
+			message: "Database connection failed",
+			stack: expect.stringMatching(FIRST_LINE_IS_FRAME),
+		});
+		expect(JSON.stringify(written)).not.toContain("db.internal");
+	});
+
+	it("keeps the message and stack of an error with any other code", () => {
+		const written = loggedError("P2002");
+
+		expect(written.message).toContain("db.internal:5432");
+		expect(written.stack).toContain("db.internal:5432");
+	});
+
+	it("does not throw when an error's code cannot be read", () => {
+		vi.stubEnv("LOG_LEVEL", "debug");
+		const entries = capture();
+		const error = new Error("boom");
+		Object.defineProperty(error, "code", {
+			get() {
+				throw new Error("no code");
+			},
+		});
+
+		logger.error("failed", { error });
+
+		expect(entries[0]?.error).toMatchObject({ message: "boom" });
 	});
 });
