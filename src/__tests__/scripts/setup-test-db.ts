@@ -16,8 +16,8 @@
 //      RUNNING invocation's databases must survive this sweep, which is
 //      exactly what the old fixed-name scheme got wrong.
 //   2. Ensure the `tea_test_template` database exists, is migrated to HEAD,
-//      and is not contaminated by a migration applied on another branch
-//      that isn't on disk here (see `ensureTemplateDatabase`).
+//      and is not contaminated by an applied migration that is missing from
+//      this checkout or has changed since (see `templateIsContaminated`).
 //   3. Clone this invocation's `tea_test_p<pid>_w1..wN` from the template,
 //      SEQUENTIALLY (Postgres does not allow concurrent
 //      `CREATE DATABASE … TEMPLATE` against the same source database).
@@ -26,6 +26,7 @@
 // sweep — that was the collision bug) — the template is left in place so
 // the next run doesn't pay for a fresh clone slot / re-migrate from scratch.
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
@@ -148,26 +149,22 @@ async function dropInvocationWorkerDatabases(
 	}
 }
 
-/** Migration directory names actually present on disk (excludes `migration_lock.toml`). */
-function migrationsOnDisk(): Set<string> {
-	return new Set(
-		fs
-			.readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
-			.filter((entry) => entry.isDirectory())
-			.map((entry) => entry.name)
-	);
+/** One row of Prisma's record of what has been applied to a database. */
+interface AppliedMigration {
+	checksum: string;
+	migration_name: string;
 }
 
-/** Migration names Prisma has recorded as applied against the template. */
-async function appliedTemplateMigrations(): Promise<string[]> {
+/** The migrations Prisma has recorded as applied against the template. */
+async function appliedTemplateMigrations(): Promise<AppliedMigration[]> {
 	const templatePool = new Pool({
 		connectionString: databaseUrlFor(INTEGRATION_TEST_TEMPLATE_DATABASE),
 	});
 	try {
-		const result = await templatePool.query<{ migration_name: string }>(
-			"SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL"
+		const result = await templatePool.query<AppliedMigration>(
+			"SELECT migration_name, checksum FROM _prisma_migrations WHERE finished_at IS NOT NULL"
 		);
-		return result.rows.map((row) => row.migration_name);
+		return result.rows;
 	} catch (error) {
 		// Fresh, never-migrated template: the Prisma bookkeeping table doesn't
 		// exist yet. Nothing applied, so nothing can be contaminated.
@@ -181,19 +178,52 @@ async function appliedTemplateMigrations(): Promise<string[]> {
 }
 
 /**
- * True if the template has a migration applied that doesn't exist in
- * `prisma/migrations/` on this checkout — i.e. it was migrated forward by a
- * DIFFERENT branch's run (`prisma migrate deploy` only ever moves a database
- * forward, so it can't self-heal an over-applied template). See the issue's
- * cross-branch contamination finding, 2026-08-12.
+ * Whether this checkout holds the migration with the script that was applied.
+ * Prisma records the SHA-256 of `migration.sql`, in hex, as the checksum.
+ */
+function matchesDisk({ migration_name, checksum }: AppliedMigration): boolean {
+	const script = path.join(MIGRATIONS_DIR, migration_name, "migration.sql");
+	return (
+		fs.existsSync(script) &&
+		createHash("sha256").update(fs.readFileSync(script)).digest("hex") ===
+			checksum
+	);
+}
+
+/**
+ * True if the template has a migration applied that this checkout does not
+ * have, or whose script has changed since it was applied. Either way the
+ * template holds a schema that `prisma/migrations/` does not describe, and
+ * `prisma migrate deploy` cannot repair it: it only applies migrations not yet
+ * recorded.
  */
 async function templateIsContaminated(): Promise<boolean> {
 	const applied = await appliedTemplateMigrations();
-	if (applied.length === 0) {
-		return false;
+	return applied.some((migration) => !matchesDisk(migration));
+}
+
+async function applyTemplateMigrations(adminPool: Pool): Promise<void> {
+	// Idempotent — re-applying already-applied migrations is a no-op, so this
+	// also self-heals a template that's missing migrations added since it was
+	// first created.
+	try {
+		execSync("npx prisma migrate deploy --schema=prisma/schema.prisma", {
+			env: {
+				...process.env,
+				DATABASE_URL: databaseUrlFor(INTEGRATION_TEST_TEMPLATE_DATABASE),
+			},
+			stdio: "pipe",
+			cwd: PROJECT_ROOT,
+		});
+	} catch (error) {
+		// A failed migration stays recorded as unfinished, which makes Prisma refuse every later deploy to this template.
+		await forceDropDatabase(
+			adminPool,
+			INTEGRATION_TEST_TEMPLATE_DATABASE
+		).catch(console.warn);
+		throw error;
 	}
-	const onDisk = migrationsOnDisk();
-	return applied.some((name) => !onDisk.has(name));
+	console.log(`Migrations applied to ${INTEGRATION_TEST_TEMPLATE_DATABASE}`);
 }
 
 async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
@@ -204,7 +234,7 @@ async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
 
 	if (exists && (await templateIsContaminated())) {
 		console.log(
-			`${INTEGRATION_TEST_TEMPLATE_DATABASE} has a migration applied that isn't in prisma/migrations/ on this branch (likely left over from another branch's run) — rebuilding it`
+			`${INTEGRATION_TEST_TEMPLATE_DATABASE} has a migration applied that is missing from prisma/migrations/ on this branch, or whose script has changed since — rebuilding it`
 		);
 		await forceDropDatabase(adminPool, INTEGRATION_TEST_TEMPLATE_DATABASE);
 		exists = false;
@@ -217,18 +247,7 @@ async function ensureTemplateDatabase(adminPool: Pool): Promise<void> {
 		console.log(`Created ${INTEGRATION_TEST_TEMPLATE_DATABASE} database`);
 	}
 
-	// Idempotent — re-applying already-applied migrations is a no-op, so this
-	// also self-heals a template that's missing migrations added since it was
-	// first created.
-	execSync("npx prisma migrate deploy --schema=prisma/schema.prisma", {
-		env: {
-			...process.env,
-			DATABASE_URL: databaseUrlFor(INTEGRATION_TEST_TEMPLATE_DATABASE),
-		},
-		stdio: "pipe",
-		cwd: PROJECT_ROOT,
-	});
-	console.log(`Migrations applied to ${INTEGRATION_TEST_TEMPLATE_DATABASE}`);
+	await applyTemplateMigrations(adminPool);
 }
 
 async function createWorkerDatabases(

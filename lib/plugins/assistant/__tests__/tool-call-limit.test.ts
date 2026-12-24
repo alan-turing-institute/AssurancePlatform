@@ -165,6 +165,39 @@ describe("createCaseTools: the cap on one reply's tool calls", () => {
 		expect(readHealthStatusesForCase).not.toHaveBeenCalled();
 	});
 
+	it("refuses every tool once the reply has used its calls", async () => {
+		vi.stubEnv("TECHNIQUES_MCP_URL", "http://techniques.test/mcp");
+		// Every option is required here, so a new one must be set before this type checks.
+		const everyOption: Required<
+			NonNullable<Parameters<typeof createCaseTools>[2]>
+		> = {
+			claimHealth: true,
+			models: {
+				connection: () => Promise.resolve(null),
+				roles: () => Promise.resolve(null),
+			},
+			replyDeadline: Date.now() + 60_000,
+			selection: null,
+			suggestions: true,
+		};
+		const tools = createCaseTools("u", "c", everyOption);
+		for (let index = 0; index < MAX_TOOL_CALLS_PER_REPLY; index += 1) {
+			await tools.read_case.execute?.({}, options);
+		}
+
+		// An option that stopped adding its tool would leave nothing to check.
+		expect(Object.keys(tools).length).toBeGreaterThanOrEqual(7);
+		for (const [name, tool] of Object.entries(tools)) {
+			// The tools take different inputs; a refused call reads none of them.
+			const execute = tool.execute as (
+				input: object,
+				callOptions: typeof options
+			) => unknown;
+
+			expect(await execute({}, options), name).toEqual(TOO_MANY_TOOL_CALLS);
+		}
+	});
+
 	it("gives each reply its own cap and its own export", async () => {
 		const first = createCaseTools("u", "c");
 		for (let index = 0; index < MAX_TOOL_CALLS_PER_REPLY + 1; index += 1) {

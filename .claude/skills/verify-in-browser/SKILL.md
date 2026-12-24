@@ -20,6 +20,22 @@ The container is `tea_postgres_test` (port 5433) unless `TEA_TEST_DB_CONTAINER` 
 Wait for the `READY` line, and note the URL and the seed password it prints.
 Start the test container first if it is not running: `docker compose -f docker-compose.local.yml up -d postgres-test`.
 
+The app refuses a model server on this machine unless its address is allowed, and it cannot save a model key without an encryption key.
+To check the Case Assistant or the model settings against a stand-in model, give both when you start the server:
+
+```bash
+TEA_MODELS_LOCAL_ADDRESSES=http://127.0.0.1:<model port> TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+	scripts/serve-production-build.sh up <port>
+```
+
+The stand-in is a small server you write. For a connection of the "OpenAI-compatible" type it answers `GET /models` and a streamed `POST /chat/completions`.
+
+In the app, signed in as the seed user:
+
+1. Under Settings, Plugins, turn on the Case Assistant. The "AI models" block then appears.
+2. Add a connection with the same address, with the same host name and port. Another name for the same machine, such as `localhost`, can be saved but is refused on "Test" and in a chat.
+3. Under Jobs, choose that connection and a model for Chat, and press "Save".
+
 ## 2. Check the changed pages
 
 ```bash
@@ -66,6 +82,14 @@ Put it in `.tmp/` inside the repository, which is gitignored, and run it with `b
 A script outside the repository cannot resolve Playwright.
 Attach `page.on("pageerror")` and fail on any error.
 Scope locators to the element first (a dialog, a canvas node, a section), then query by role with an exact name.
+
+When the change adds or alters a dialog, card, panel or row, try these states too:
+
+- **Long text in a narrow window.** In each place that shows text from a user, a model or another service, put a value with no spaces, 200 characters long or as long as the field accepts.
+  Load the screen 1280 and 390 pixels wide.
+  The page does not scroll sideways, all the text can be read or is shortened with an ellipsis on purpose, and a short label beside it, such as an identifier, is still whole.
+- **Focus after closing.** Close each dialog or panel in every way it offers, such as Escape, its cancel or close button and confirming, and read `document.activeElement` each time, once the closing animation has ended.
+  Focus is on a visible control and never on the page body, including when the action removed the button that opened the dialog.
 
 ## 4. Stop the server
 
