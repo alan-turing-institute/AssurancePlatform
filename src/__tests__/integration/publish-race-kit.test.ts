@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@/lib/logger";
 import { UPLOADS_DIR } from "@/lib/services/blob-storage-service";
+import { purgeCase } from "@/lib/services/case-trash-service";
+import { expectSuccess } from "../utils/assertion-helpers";
 import {
+	archivedScene,
 	collectErrorLogs,
 	imageCopyProblems,
 	publishedFileKeys,
@@ -43,8 +46,24 @@ describe("imageCopyProblems", () => {
 		await rm(join(UPLOADS_DIR, firstPicture));
 
 		expect(await imageCopyProblems(second, files)).toEqual([]);
+		// Without a published id, the other scene's rows must still stay out.
+		expect(await imageCopyProblems({ caseId: second.caseId }, files)).toEqual(
+			[]
+		);
 		expect(await imageCopyProblems(first, files)).toEqual([
 			`a published row points at ${firstPicture}, which is gone`,
 		]);
+	});
+
+	it("counts the archived copy of a permanently deleted case as the scene's own", async () => {
+		const before = await publishedFileKeys();
+		const scene = await archivedScene();
+		expectSuccess(await purgeCase(scene.ownerId, scene.caseId));
+		const kept = [...(await publishedFileKeys())].filter(
+			(key) => !before.has(key)
+		);
+		expect(kept).toHaveLength(1);
+
+		expect(await imageCopyProblems(scene, before)).toEqual([]);
 	});
 });
