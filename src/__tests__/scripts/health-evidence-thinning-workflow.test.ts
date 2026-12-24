@@ -44,8 +44,9 @@ interface Workflow {
 	};
 }
 
-// The workflow script and the stand-in `curl` both call `jq`. GitHub's runners
-// have it; the local-CI coverage container does not, so the suite skips there.
+// The workflow script and the stand-in `curl` both call `jq`. Without it the
+// suite skips on a contributor's machine; an automated run sets CI, and there
+// the tests run and fail, so a missing `jq` is noticed.
 const jqAvailable = spawnSync("jq", ["--version"]).status === 0;
 
 const workflow = parse(readFileSync(WORKFLOW, "utf8")) as Workflow;
@@ -109,87 +110,90 @@ const MORE = answer({ success: true, busy: false, more: true });
 const DONE = answer({ success: true, busy: false, more: false });
 const BUSY = answer({ success: true, busy: true, more: false });
 
-describe.skipIf(!jqAvailable)("the thinning workflow (needs jq)", () => {
-	it("is scheduled daily and can be run by hand as a trial by default", () => {
-		const cron = workflow.on.schedule?.[0]?.cron ?? "";
-		expect(cron.split(" ")).toHaveLength(5);
-		expect(cron.split(" ").slice(2)).toEqual(["*", "*", "*"]);
-		const input = workflow.on.workflow_dispatch?.inputs?.dry_run;
-		expect(input?.type).toBe("boolean");
-		expect(input?.default).toBe(true);
-	});
+describe.skipIf(!(jqAvailable || process.env.CI))(
+	"the thinning workflow (needs jq)",
+	() => {
+		it("is scheduled daily and can be run by hand as a trial by default", () => {
+			const cron = workflow.on.schedule?.[0]?.cron ?? "";
+			expect(cron.split(" ")).toHaveLength(5);
+			expect(cron.split(" ").slice(2)).toEqual(["*", "*", "*"]);
+			const input = workflow.on.workflow_dispatch?.inputs?.dry_run;
+			expect(input?.type).toBe("boolean");
+			expect(input?.default).toBe(true);
+		});
 
-	it("allows one run at a time and never cancels one that is working", () => {
-		expect(workflow.concurrency?.group).toBeTruthy();
-		expect(workflow.concurrency?.["cancel-in-progress"]).toBe(false);
-	});
+		it("allows one run at a time and never cancels one that is working", () => {
+			expect(workflow.concurrency?.group).toBeTruthy();
+			expect(workflow.concurrency?.["cancel-in-progress"]).toBe(false);
+		});
 
-	it("has a time limit on the job and on each request, the request under Azure's", () => {
-		expect(job?.["timeout-minutes"]).toBeGreaterThan(0);
-		const maxTime = MAX_TIME.exec(script);
-		expect(maxTime).not.toBeNull();
-		expect(Number(maxTime?.[1])).toBeLessThan(AZURE_REQUEST_LIMIT_SECONDS);
-	});
+		it("has a time limit on the job and on each request, the request under Azure's", () => {
+			expect(job?.["timeout-minutes"]).toBeGreaterThan(0);
+			const maxTime = MAX_TIME.exec(script);
+			expect(maxTime).not.toBeNull();
+			expect(Number(maxTime?.[1])).toBeLessThan(AZURE_REQUEST_LIMIT_SECONDS);
+		});
 
-	it("calls again while more is left, and stops when nothing is", () => {
-		const run = runScript([MORE, MORE, DONE, MORE]);
+		it("calls again while more is left, and stops when nothing is", () => {
+			const run = runScript([MORE, MORE, DONE, MORE]);
 
-		expect(run.status).toBe(0);
-		expect(run.calls).toHaveLength(3);
-		for (const call of run.calls) {
-			expect(call).toContain("-X POST");
-			expect(call).toContain(ENDPOINT);
-			expect(call).not.toContain("dryRun");
-			expect(call).toContain(`Authorization: Bearer ${SECRET}`);
-			// The secret travels in the header, never in the address.
-			const address = call
-				.split(" ")
-				.find(
-					(part) =>
-						URL.canParse(part) &&
-						new URL(part).origin === new URL(APP_URL).origin
-				);
-			expect(address).toBeDefined();
-			expect(address).not.toContain(SECRET);
-		}
-	});
+			expect(run.status).toBe(0);
+			expect(run.calls).toHaveLength(3);
+			for (const call of run.calls) {
+				expect(call).toContain("-X POST");
+				expect(call).toContain(ENDPOINT);
+				expect(call).not.toContain("dryRun");
+				expect(call).toContain(`Authorization: Bearer ${SECRET}`);
+				// The secret travels in the header, never in the address.
+				const address = call
+					.split(" ")
+					.find(
+						(part) =>
+							URL.canParse(part) &&
+							new URL(part).origin === new URL(APP_URL).origin
+					);
+				expect(address).toBeDefined();
+				expect(address).not.toContain(SECRET);
+			}
+		});
 
-	it("does nothing more when another call holds the lock, and does not fail", () => {
-		const run = runScript([BUSY, MORE, MORE]);
+		it("does nothing more when another call holds the lock, and does not fail", () => {
+			const run = runScript([BUSY, MORE, MORE]);
 
-		expect(run.status).toBe(0);
-		expect(run.calls).toHaveLength(1);
-		expect(run.stdout).toContain("::warning::");
-	});
+			expect(run.status).toBe(0);
+			expect(run.calls).toHaveLength(1);
+			expect(run.stdout).toContain("::warning::");
+		});
 
-	it("fails the run on a server error or a call that did not complete", () => {
-		const refused = runScript([answer({ error: "Unauthorised" }, 401), DONE]);
-		expect(refused.status).toBe(1);
-		expect(refused.calls).toHaveLength(1);
+		it("fails the run on a server error or a call that did not complete", () => {
+			const refused = runScript([answer({ error: "Unauthorised" }, 401), DONE]);
+			expect(refused.status).toBe(1);
+			expect(refused.calls).toHaveLength(1);
 
-		const broken = runScript([MORE, answer({ error: "x" }, 500), DONE]);
-		expect(broken.status).toBe(1);
-		expect(broken.calls).toHaveLength(2);
+			const broken = runScript([MORE, answer({ error: "x" }, 500), DONE]);
+			expect(broken.status).toBe(1);
+			expect(broken.calls).toHaveLength(2);
 
-		const timedOut = runScript([MORE, "curl-fails", DONE]);
-		expect(timedOut.status).toBe(1);
-		expect(timedOut.calls).toHaveLength(2);
-	});
+			const timedOut = runScript([MORE, "curl-fails", DONE]);
+			expect(timedOut.status).toBe(1);
+			expect(timedOut.calls).toHaveLength(2);
+		});
 
-	it("stops after a fixed number of calls when there is always more, without failing", () => {
-		const run = runScript([]);
+		it("stops after a fixed number of calls when there is always more, without failing", () => {
+			const run = runScript([]);
 
-		expect(run.status).toBe(0);
-		expect(run.calls.length).toBeGreaterThan(1);
-		expect(run.calls.length).toBeLessThanOrEqual(50);
-		expect(run.stdout).toContain("::warning::");
-	});
+			expect(run.status).toBe(0);
+			expect(run.calls.length).toBeGreaterThan(1);
+			expect(run.calls.length).toBeLessThanOrEqual(50);
+			expect(run.stdout).toContain("::warning::");
+		});
 
-	it("makes a single trial call for a trial run, whatever the answer says", () => {
-		const run = runScript([MORE, MORE], "true");
+		it("makes a single trial call for a trial run, whatever the answer says", () => {
+			const run = runScript([MORE, MORE], "true");
 
-		expect(run.status).toBe(0);
-		expect(run.calls).toHaveLength(1);
-		expect(run.calls[0]).toContain(`${ENDPOINT}?dryRun=1`);
-	});
-});
+			expect(run.status).toBe(0);
+			expect(run.calls).toHaveLength(1);
+			expect(run.calls[0]).toContain(`${ENDPOINT}?dryRun=1`);
+		});
+	}
+);

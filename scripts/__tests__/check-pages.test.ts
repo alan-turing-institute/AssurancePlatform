@@ -5,33 +5,37 @@ import type { BrowserContext } from "@playwright/test";
 import type { Client } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	type Baseline,
 	buildFailReasons,
 	buildRouteRegex,
 	checkPage,
 	checkThrewResult,
-	compareToBaseline,
-	describeRedirect,
-	discoverAllPaths,
-	findPageFiles,
 	isSignedOutRoute,
 	matchPlaceholders,
 	matchRouteTemplate,
-	mergeBaseline,
 	type PageResult,
 	parseArgs,
 	parseOnly,
 	reportResults,
 	resolveBaselinePath,
-	resolveFilledPath,
-	resolveParam,
-	serialiseBaseline,
 	signInFailureMessage,
 	summariseAxeViolations,
-	toRouteTemplate,
 	violationKind,
-	writeBaselineFile,
 } from "../check-pages";
+import {
+	type Baseline,
+	compareToBaseline,
+	describeRedirect,
+	mergeBaseline,
+	serialiseBaseline,
+	writeBaselineFile,
+} from "../check-pages-baseline";
+import {
+	discoverAllPaths,
+	findPageFiles,
+	resolveFilledPath,
+	resolveParam,
+	toRouteTemplate,
+} from "../check-pages-routes";
 
 const BASELINE_FILENAME_RE = /\.a11y-baseline\.json$/;
 const NEW_A11Y_RULE_RE = /new accessibility rule/;
@@ -135,6 +139,12 @@ describe("parseArgs", () => {
 			"status,errors,placeholders",
 		]);
 		expect(args.only).toEqual(new Set(["status", "errors", "placeholders"]));
+	});
+
+	it("parses --lower-cls, which is off by default", () => {
+		const base = ["--base-url", "http://localhost:3000", "--all"];
+		expect(parseArgs(base).lowerCls).toBe(false);
+		expect(parseArgs([...base, "--lower-cls"]).lowerCls).toBe(true);
 	});
 
 	it("leaves --only undefined when not given", () => {
@@ -392,7 +402,7 @@ describe("findPageFiles", () => {
 describe("compareToBaseline", () => {
 	it("treats a route with no baseline entry as zero known violations", () => {
 		const delta = compareToBaseline(
-			{ violations: { "color-contrast": 2 }, cls: 0.05 },
+			{ violations: { "color-contrast": ["a", "b"] }, cls: 0.05 },
 			undefined,
 			0.1
 		);
@@ -402,31 +412,59 @@ describe("compareToBaseline", () => {
 		expect(delta.clsExceeded).toBe(false);
 	});
 
-	it("does not fail on a known violation whose count has not increased", () => {
+	it("passes listed kinds, including when one has gone", () => {
 		const delta = compareToBaseline(
-			{ violations: { "color-contrast": 2 }, cls: 0 },
-			{ violations: { "color-contrast": 2 }, cls: 0 },
+			{ violations: { "color-contrast": ["a"] }, cls: 0 },
+			{ violations: { "color-contrast": ["a", "b"] }, cls: 0 },
 			0.1
 		);
 		expect(delta.newRules).toEqual([]);
 		expect(delta.increasedRules).toEqual([]);
 	});
 
-	it("flags a rule whose count increased over the baseline", () => {
+	it("flags an unlisted kind even when the number of kinds is unchanged", () => {
 		const delta = compareToBaseline(
-			{ violations: { "color-contrast": 5 }, cls: 0 },
-			{ violations: { "color-contrast": 2 }, cls: 0 },
+			{ violations: { "color-contrast": ["a", "c"] }, cls: 0 },
+			{ violations: { "color-contrast": ["a", "b"] }, cls: 0 },
 			0.1
 		);
 		expect(delta.increasedRules).toEqual([
-			{ id: "color-contrast", baselineCount: 2, currentCount: 5 },
+			{
+				id: "color-contrast",
+				baselineCount: 2,
+				currentCount: 2,
+				newKinds: ["c"],
+			},
+		]);
+	});
+
+	it("compares the number of kinds where the entry holds a number", () => {
+		const entry = { violations: { "color-contrast": 2 }, cls: 0 };
+		const within = compareToBaseline(
+			{ violations: { "color-contrast": ["x", "y"] }, cls: 0 },
+			entry,
+			0.1
+		);
+		expect(within.increasedRules).toEqual([]);
+		const over = compareToBaseline(
+			{ violations: { "color-contrast": ["x", "y", "z"] }, cls: 0 },
+			entry,
+			0.1
+		);
+		expect(over.increasedRules).toEqual([
+			{
+				id: "color-contrast",
+				baselineCount: 2,
+				currentCount: 3,
+				newKinds: [],
+			},
 		]);
 	});
 
 	it("flags a rule absent from the baseline even when other rules are known", () => {
 		const delta = compareToBaseline(
-			{ violations: { "color-contrast": 2, "image-alt": 1 }, cls: 0 },
-			{ violations: { "color-contrast": 2 }, cls: 0 },
+			{ violations: { "color-contrast": ["a"], "image-alt": ["i"] }, cls: 0 },
+			{ violations: { "color-contrast": ["a"] }, cls: 0 },
 			0.1
 		);
 		expect(delta.newRules).toEqual(["image-alt"]);
@@ -459,7 +497,7 @@ describe("compareToBaseline", () => {
 describe("serialiseBaseline", () => {
 	it("sorts route keys and per-route rule keys", () => {
 		const baseline: Baseline = {
-			"/b": { violations: { z: 1, a: 2 }, cls: 0 },
+			"/b": { violations: { z: ["n", "m"], a: 2 }, cls: 0 },
 			"/a": { violations: {}, cls: 0.1 },
 		};
 		const serialised = serialiseBaseline(baseline);
@@ -468,6 +506,7 @@ describe("serialiseBaseline", () => {
 		);
 		expect(routeOrder).toEqual(["/a", "/b"]);
 		expect(serialised.indexOf('"a"')).toBeLessThan(serialised.indexOf('"z"'));
+		expect(serialised.indexOf('"m"')).toBeLessThan(serialised.indexOf('"n"'));
 		expect(serialised.endsWith("\n")).toBe(true);
 	});
 });
@@ -604,7 +643,9 @@ describe("summariseAxeViolations", () => {
 			{ id: "button-name", impact: "serious", nodes: [{ html: "<div>" }] },
 			{ id: "region", impact: "moderate", nodes: [{ html: "<p>" }] },
 		]);
-		expect(summary.violations).toEqual({ "button-name": 3 });
+		expect(summary.violations).toEqual({
+			"button-name": ["a||x", "button||", "div||"],
+		});
 		expect(summary.nodeCounts).toEqual({ "button-name": 3 });
 		expect(summary.byImpact).toEqual({ serious: 2, moderate: 1 });
 	});
@@ -622,7 +663,9 @@ describe("summariseAxeViolations", () => {
 				],
 			},
 		]);
-		expect(summary.violations).toEqual({ "nested-interactive": 1 });
+		expect(summary.violations).toEqual({
+			"nested-interactive": ["div|button|a b"],
+		});
 		expect(summary.nodeCounts).toEqual({ "nested-interactive": 3 });
 	});
 
@@ -645,7 +688,7 @@ describe("summariseAxeViolations", () => {
 				],
 			},
 		]);
-		expect(one.violations).toEqual({ "color-contrast": 1 });
+		expect(one.violations["color-contrast"]).toHaveLength(1);
 		const two = summariseAxeViolations([
 			{
 				id: "color-contrast",
@@ -653,7 +696,7 @@ describe("summariseAxeViolations", () => {
 				nodes: [contrast("#aaa", "#fff"), contrast("#bbb", "#fff")],
 			},
 		]);
-		expect(two.violations).toEqual({ "color-contrast": 2 });
+		expect(two.violations["color-contrast"]).toHaveLength(2);
 	});
 
 	it("ranks topRules by total node count across all impacts", () => {
@@ -716,6 +759,30 @@ describe("buildFailReasons", () => {
 		]);
 	});
 
+	it("names an accessibility kind the entry does not list", () => {
+		const reasons = buildFailReasons({
+			status: 200,
+			pageErrorCount: 0,
+			redirectFailReason: null,
+			cls: 0,
+			delta: {
+				...noProblemsDelta,
+				increasedRules: [
+					{
+						id: "button-name",
+						baselineCount: 1,
+						currentCount: 1,
+						newKinds: ["button||x"],
+					},
+				],
+			},
+			placeholderHits: [],
+		});
+		expect(reasons).toEqual([
+			"accessibility rule(s) increased: button-name new kind(s): button||x",
+		]);
+	});
+
 	it("reports a new and an increased accessibility rule", () => {
 		const reasons = buildFailReasons({
 			status: 200,
@@ -725,7 +792,12 @@ describe("buildFailReasons", () => {
 			delta: {
 				newRules: ["image-alt"],
 				increasedRules: [
-					{ id: "color-contrast", baselineCount: 2, currentCount: 5 },
+					{
+						id: "color-contrast",
+						baselineCount: 2,
+						currentCount: 5,
+						newKinds: [],
+					},
 				],
 				clsBudgetUsed: 0.1,
 				clsExceeded: false,
@@ -963,12 +1035,15 @@ describe("checkPage", () => {
 			"/docs": { violations: {}, cls: 0 },
 			"/docs/a": { violations: { "nested-interactive": 1 }, cls: 0 },
 		};
+		// Only accessibility is at issue here, so the docs content rule is left out.
+		const only = new Set(["a11y"] as const);
 		const exact = await checkPage(
 			makeFakeContext({ axeViolations: violations }),
 			"/docs/a",
 			0.1,
 			baseline,
-			"/docs"
+			"/docs",
+			only
 		);
 		expect(exact.pass).toBe(true);
 		const other = await checkPage(
@@ -976,7 +1051,8 @@ describe("checkPage", () => {
 			"/docs/b",
 			0.1,
 			baseline,
-			"/docs"
+			"/docs",
+			only
 		);
 		expect(other.pass).toBe(false);
 	});
@@ -1003,7 +1079,7 @@ describe("checkPage", () => {
 			],
 		});
 		const result = await checkPage(context, "/x", 0.1, {}, "/x");
-		expect(result.axe.violations).toEqual({ "button-name": 2 });
+		expect(result.axe.violations["button-name"]).toHaveLength(2);
 	});
 
 	it("keeps axe's html for failing elements inside a shadow root, so they count as separate kinds", async () => {
@@ -1027,7 +1103,53 @@ describe("checkPage", () => {
 			],
 		});
 		const result = await checkPage(context, "/x", 0.1, {}, "/x");
-		expect(result.axe.violations).toEqual({ "button-name": 2 });
+		expect(result.axe.violations["button-name"]).toHaveLength(2);
+	});
+
+	it("reports the address a page has moved to by the time it is closed", async () => {
+		const context = makeFakeContext();
+		const page = await context.newPage();
+		let address = "http://localhost:3000/dashboard";
+		page.url = () => address;
+		page.waitForTimeout = () => {
+			address = "http://localhost:3000/login";
+			return Promise.resolve();
+		};
+		const result = await checkPage(
+			context,
+			"/dashboard",
+			0.1,
+			{},
+			"/dashboard"
+		);
+		expect(result.finalUrl).toBe("http://localhost:3000/login");
+		expect(result.failReasons).toContain("redirected to sign-in");
+	});
+
+	/** Checks /dashboard on a page whose address is `loaded` until the wait, then `final`. */
+	async function checkMovingPage(loaded: string, final: string) {
+		const context = makeFakeContext();
+		const page = await context.newPage();
+		let address = `http://localhost:3000${loaded}`;
+		page.url = () => address;
+		page.waitForTimeout = () => {
+			address = `http://localhost:3000${final}`;
+			return Promise.resolve();
+		};
+		return checkPage(context, "/dashboard", 0.1, {}, "/dashboard");
+	}
+
+	it("fails a page that passes through the sign-in page", async () => {
+		const result = await checkMovingPage("/login", "/dashboard");
+		expect(result.failReasons).toEqual(["redirected to sign-in"]);
+		expect(result.finalUrl).toBe("http://localhost:3000/dashboard");
+		expect(result.redirectedTo).toBeNull();
+	});
+
+	it("passes a page that is redirected to somewhere other than sign-in", async () => {
+		const result = await checkMovingPage("/discover", "/discover");
+		expect(result.pass).toBe(true);
+		expect(result.redirectedTo).toBe("/discover");
 	});
 
 	it("fails a page whose accessibility scan did not run", async () => {
@@ -1054,7 +1176,7 @@ describe("checkPage", () => {
 		);
 		expect(result.pass).toBe(true);
 		expect(result.failReasons).toEqual([]);
-		expect(result.axe.violations).toEqual({ "button-name": 1 });
+		expect(result.axe.violations["button-name"]).toHaveLength(1);
 		expect(result.baselineDelta.newRules).toEqual(["button-name"]);
 	});
 });
@@ -1090,6 +1212,7 @@ describe("reportResults", () => {
 				nodeCounts: {},
 			},
 			placeholderHits: [],
+			contentFailure: null,
 			pass: true,
 			failReasons: [],
 			baselineDelta: { newRules: [], increasedRules: [], clsBudgetUsed: 0.1 },
@@ -1125,19 +1248,74 @@ describe("reportResults", () => {
 					axe: {
 						byImpact: {},
 						topRules: [],
-						violations: { "image-alt": 1 },
+						violations: { "image-alt": ["img||"] },
 						nodeCounts: { "image-alt": 1 },
 					},
 					cls: 0.020_004_9,
 				}),
 			],
 			[],
-			baseArgs({ writeBaseline: true, baselinePath: outPath })
+			baseArgs({ all: false, writeBaseline: true, baselinePath: outPath })
 		);
 		const written = JSON.parse(fs.readFileSync(outPath, "utf8"));
 		expect(written).toEqual({
-			"/x": { violations: { "image-alt": 1 }, cls: 0.02 },
+			"/x": { violations: { "image-alt": ["img||"] }, cls: 0.02 },
 		});
+	});
+
+	const writeOver = (existing: Baseline, all: boolean) => {
+		const outPath = path.join(dir, "baseline.json");
+		fs.writeFileSync(outPath, JSON.stringify(existing));
+		reportResults(
+			[
+				fakeResult({
+					path: "/dashboard",
+					routeTemplate: "/dashboard",
+					finalUrl: null,
+				}),
+			],
+			[
+				{
+					path: "/discover/{slug}",
+					reason: "no currently-published seed case",
+				},
+			],
+			baseArgs({ all, writeBaseline: true, baselinePath: outPath })
+		);
+		return Object.keys(JSON.parse(fs.readFileSync(outPath, "utf8")));
+	};
+	const entry = { violations: {}, cls: 0 };
+
+	it("with --all, drops only the entries no page file can use", () => {
+		const kept = [
+			"/discover/{slug}",
+			"/docs/curriculum/tea-trainee/01-first-sip/exploration",
+		];
+		const keys = writeOver(
+			{
+				"/no-such-page": entry,
+				"/gone/{id}": entry,
+				[kept[0] as string]: entry,
+				[kept[1] as string]: entry,
+			},
+			true
+		);
+		expect(keys).toEqual(["/dashboard", ...kept]);
+	});
+
+	it("with --all, drops the entry of a deleted documentation page", () => {
+		const keys = writeOver(
+			{ "/docs": entry, "/docs/no-such-page": entry },
+			true
+		);
+		expect(keys).toEqual(["/dashboard", "/docs"]);
+	});
+
+	it("without --all, keeps the entry of a deleted page", () => {
+		expect(writeOver({ "/no-such-page": entry }, false)).toEqual([
+			"/dashboard",
+			"/no-such-page",
+		]);
 	});
 
 	it("exits non-zero and writes no baseline when a scan did not run", () => {
@@ -1176,7 +1354,7 @@ describe("reportResults", () => {
 describe("mergeBaseline", () => {
 	const result = (
 		routeTemplate: string,
-		violations: Record<string, number>,
+		violations: Record<string, string[]>,
 		cls = 0,
 		path = routeTemplate
 	) => ({ path, routeTemplate, cls, axe: { violations } });
@@ -1186,20 +1364,32 @@ describe("mergeBaseline", () => {
 			"/a": { violations: { "image-alt": 2 }, cls: 0.05 },
 			"/b": { violations: {}, cls: 0 },
 		};
-		const merged = mergeBaseline(existing, [result("/b", { label: 1 }, 0.01)]);
+		const merged = mergeBaseline(existing, [
+			result("/b", { label: ["x"] }, 0.01),
+		]);
 		expect(merged["/a"]).toEqual(existing["/a"]);
-		expect(merged["/b"]).toEqual({ violations: { label: 1 }, cls: 0.01 });
+		expect(merged["/b"]).toEqual({ violations: { label: ["x"] }, cls: 0.01 });
 	});
 
-	it("keeps the highest count per rule across paths of one template", () => {
+	it("keeps the kinds found on any path of one template", () => {
 		const merged = mergeBaseline({}, [
-			result("/docs", { "color-contrast": 3, label: 2 }, 0.02),
-			result("/docs", { "color-contrast": 5 }, 0.01),
+			result("/docs", { "color-contrast": ["b", "c"], label: ["l"] }, 0.02),
+			result("/docs", { "color-contrast": ["a", "c"] }, 0.01),
 		]);
 		expect(merged["/docs"]).toEqual({
-			violations: { "color-contrast": 5, label: 2 },
+			violations: { "color-contrast": ["a", "b", "c"], label: ["l"] },
 			cls: 0.02,
 		});
+	});
+
+	it("raises a recorded layout shift but lowers it only when asked", () => {
+		const existing: Baseline = { "/a": { violations: {}, cls: 0.09 } };
+		const cls = (measured: number, lowerCls?: boolean) =>
+			mergeBaseline(existing, [result("/a", {}, measured)], { lowerCls })["/a"]
+				?.cls;
+		expect(cls(0.02)).toBe(0.09);
+		expect(cls(0.12)).toBe(0.12);
+		expect(cls(0.02, true)).toBe(0.02);
 	});
 
 	it("refuses to merge a result whose accessibility scan did not run", () => {
@@ -1283,14 +1473,14 @@ describe("mergeBaseline", () => {
 			"/docs/a": { violations: { "nested-interactive": 9 }, cls: 0 },
 		};
 		const merged = mergeBaseline(existing, [
-			result("/docs", { "nested-interactive": 1 }, 0, "/docs/a"),
-			result("/docs", { label: 2 }, 0, "/docs/b"),
+			result("/docs", { "nested-interactive": ["n"] }, 0, "/docs/a"),
+			result("/docs", { label: ["l"] }, 0, "/docs/b"),
 		]);
 		expect(merged["/docs/a"]).toEqual({
-			violations: { "nested-interactive": 1 },
+			violations: { "nested-interactive": ["n"] },
 			cls: 0,
 		});
-		expect(merged["/docs"]).toEqual({ violations: { label: 2 }, cls: 0 });
+		expect(merged["/docs"]).toEqual({ violations: { label: ["l"] }, cls: 0 });
 		expect(merged["/docs/b"]).toBeUndefined();
 	});
 });
@@ -1327,13 +1517,16 @@ describe("writeBaselineFile", () => {
 				path: "/b",
 				routeTemplate: "/b",
 				cls: 0,
-				axe: { violations: { "image-alt": 1 } },
+				axe: { violations: { "image-alt": ["img||"] } },
 			} as unknown as PageResult,
 		]);
 		const written = JSON.parse(fs.readFileSync(outPath, "utf8"));
 		fs.rmSync(dir, { recursive: true, force: true });
 		expect(written["/a"]).toEqual({ violations: { label: 4 }, cls: 0.01 });
-		expect(written["/b"]).toEqual({ violations: { "image-alt": 1 }, cls: 0 });
+		expect(written["/b"]).toEqual({
+			violations: { "image-alt": ["img||"] },
+			cls: 0,
+		});
 	});
 });
 

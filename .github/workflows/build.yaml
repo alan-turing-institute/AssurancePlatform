@@ -99,6 +99,7 @@ on:
       - "patches/**"
       - "public/**"
       - "lint-rules/**"
+      - "instrumentation.ts"
       - "mdx-components.tsx"
       - "proxy*.ts"
       - "prisma.config.ts"
@@ -179,6 +180,7 @@ jobs:
               - "patches/**"
               - "public/**"
               - "lint-rules/**"
+              - "instrumentation.ts"
               - "mdx-components.tsx"
               - "proxy*.ts"
               - "prisma.config.ts"
@@ -724,12 +726,20 @@ jobs:
           cp -r public .next/standalone/public
           cp -r .next/static .next/standalone/.next/static
 
+      # The browsers depend only on the Playwright version, so other dependency
+      # changes keep the same cache entry.
+      - name: Read the installed Playwright version
+        id: playwright-version
+        run: |
+          version=$(node -p "require('@playwright/test/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright browsers
         uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
       - name: Install Playwright Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -750,9 +760,9 @@ jobs:
         # E2E tests" exits, so it must be started again here the same way —
         # DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL etc. all come from this
         # job's env block above, unchanged. --only limits this build to
-        # status/page-errors/placeholders: axe and CLS are still measured and
-        # reported per page, but can't fail the job here, because CI's
-        # accessibility and layout-shift numbers can differ from the
+        # status/page-errors/placeholders/docs-content: axe and CLS are still
+        # measured and reported per page, but can't fail the job here, because
+        # CI's accessibility and layout-shift numbers can differ from the
         # locally generated baseline.
         run: |
           set -euo pipefail
@@ -775,7 +785,7 @@ jobs:
             --base-url http://localhost:3000 \
             --all \
             --storage-state e2e/.auth/chris.json \
-            --only status,errors,placeholders \
+            --only status,errors,placeholders,content \
             --json check-pages.json
 
       - name: Strip sensitive data from failure artifacts
@@ -863,8 +873,10 @@ jobs:
             RUNTIME=${{ matrix.runtime }}
           # The build record stays minimal.
           provenance: mode=min
-          cache-from: type=gha,scope=image-${{ matrix.runtime }}
-          cache-to: type=gha,scope=image-${{ matrix.runtime }},mode=max
+          # Reads the layers the publish jobs save in the registry and writes
+          # none, so this job needs no write access and uses none of the
+          # Actions cache allowance.
+          cache-from: type=registry,ref=ghcr.io/${{ env.IMAGE_NAME }}:${{ matrix.runtime == 'bun' && 'cache-bun' || 'cache' }}
           platforms: linux/amd64
 
       - name: Start the image and check it

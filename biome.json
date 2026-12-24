@@ -46,7 +46,8 @@
       "!tea-docs",
       "!*.openapi.json",
       "!public/openapi.json",
-      "!.fallow-baseline.*.json"
+      "!.fallow-baseline.*.json",
+      "!.a11y-baseline.json"
     ]
   },
   "formatter": {
@@ -297,7 +298,7 @@
           "nursery": {
             "noExcessiveLinesPerFile": {
               "level": "error",
-              "options": { "maxLines": 1113, "skipBlankLines": true }
+              "options": { "maxLines": 844, "skipBlankLines": true }
             }
           }
         }

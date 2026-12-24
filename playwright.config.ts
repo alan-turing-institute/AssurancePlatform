@@ -54,6 +54,35 @@ export default defineConfig({
 		{
 			name: "setup",
 			testMatch: /auth\.setup\.ts/,
+			// The server belongs to this project, not the top level, so that it
+			// starts after global setup and a refused database reset ends the run
+			// without it. "chromium" depends on this project; with --no-deps it
+			// runs without a server being started.
+			//
+			// Omitted entirely when E2E_BASE_URL points at an already-running
+			// server: Playwright only manages a server it started itself under
+			// this key, and reuseExistingServer would still race an external
+			// server's readiness against this project's own "bun run
+			// dev"/standalone-server command.
+			...(externalBaseURL
+				? {}
+				: {
+						webServer: {
+							command: process.env.CI
+								? `${serverRuntime} .next/standalone/server.js`
+								: "bun run dev",
+							url: baseURL,
+							...(process.env.E2E_LISTED_MODEL_PORT
+								? {
+										env: {
+											TEA_MODELS_LOCAL_ADDRESSES: `http://localhost:${process.env.E2E_LISTED_MODEL_PORT}`,
+										},
+									}
+								: {}),
+							reuseExistingServer: !process.env.CI,
+							timeout: 120_000,
+						},
+					}),
 		},
 		{
 			name: "chromium",
@@ -64,27 +93,4 @@ export default defineConfig({
 			dependencies: ["setup"],
 		},
 	],
-	// Omitted entirely when E2E_BASE_URL points at an already-running server:
-	// Playwright only manages a server it started itself under this key, and
-	// reuseExistingServer would still race an external server's readiness
-	// against this project's own "bun run dev"/standalone-server command.
-	...(externalBaseURL
-		? {}
-		: {
-				webServer: {
-					command: process.env.CI
-						? `${serverRuntime} .next/standalone/server.js`
-						: "bun run dev",
-					url: baseURL,
-					...(process.env.E2E_LISTED_MODEL_PORT
-						? {
-								env: {
-									TEA_MODELS_LOCAL_ADDRESSES: `http://localhost:${process.env.E2E_LISTED_MODEL_PORT}`,
-								},
-							}
-						: {}),
-					reuseExistingServer: !process.env.CI,
-					timeout: 120_000,
-				},
-			}),
 });
