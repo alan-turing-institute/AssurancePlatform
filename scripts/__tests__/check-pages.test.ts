@@ -1303,6 +1303,14 @@ describe("reportResults", () => {
 		expect(keys).toEqual(["/dashboard", ...kept]);
 	});
 
+	it("with --all, drops the entry of a deleted documentation page", () => {
+		const keys = writeOver(
+			{ "/docs": entry, "/docs/no-such-page": entry },
+			true
+		);
+		expect(keys).toEqual(["/dashboard", "/docs"]);
+	});
+
 	it("without --all, keeps the entry of a deleted page", () => {
 		expect(writeOver({ "/no-such-page": entry }, false)).toEqual([
 			"/dashboard",

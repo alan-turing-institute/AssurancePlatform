@@ -82,6 +82,7 @@ import {
 	APP_DIR,
 	discoverAllPaths,
 	findPageFiles,
+	listDocsPaths,
 	type SkippedRoute,
 	toRouteTemplate,
 } from "./check-pages-routes";
@@ -300,6 +301,11 @@ function isServedEntry(
 	key: string,
 	known: ReturnType<typeof getKnownRoutes>
 ): boolean {
+	// The catch-all page file matches any address under /docs, so these are
+	// looked up in the content files instead.
+	if (key.startsWith("/docs/")) {
+		return listDocsPaths().includes(key);
+	}
 	const template = key.includes("{")
 		? key
 		: matchRouteTemplate(key, known.templates, known.catchAll);
