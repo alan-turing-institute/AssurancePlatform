@@ -214,6 +214,21 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /**
+ * The short code in the body of a refused token request, such as
+ * `invalid_client`, for a log line. Never throws.
+ */
+function oauthErrorCode(error: unknown): string | undefined {
+	try {
+		const { response } = error as {
+			response?: { data?: { error?: unknown } };
+		};
+		return safeProviderCode(response?.data?.error);
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Clears a user's Drive tokens after Google reports the grant revoked
  * (`invalid_grant`), keeping `googleId`/`googleEmail` so Google sign-in
  * still works, logs the event, and returns the `TOKEN_REVOKED` result for
@@ -236,6 +251,7 @@ async function clearRevokedGoogleTokens(
 		errorName: errorClassName(error),
 		status: extractHttpStatus(error),
 		code: errorCode(error),
+		oauthError: oauthErrorCode(error),
 	});
 	return { tokenError: "TOKEN_REVOKED" };
 }
@@ -302,6 +318,7 @@ async function refreshGoogleAccessToken(
 			errorName: errorClassName(error),
 			status: extractHttpStatus(error),
 			code: errorCode(error),
+			oauthError: oauthErrorCode(error),
 		});
 		return { tokenError: "REFRESH_FAILED" };
 	}

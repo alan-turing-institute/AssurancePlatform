@@ -10,6 +10,7 @@ vi.mock("fumadocs-mdx/next", () => ({
 
 interface Redirect {
 	destination: string;
+	permanent: boolean;
 	source: string;
 }
 
@@ -61,6 +62,15 @@ describe("documentation section addresses", () => {
 
 		expect(redirect).toBeDefined();
 		expect(pageExists(redirect?.destination ?? "")).toBe(true);
+	});
+
+	// Browsers keep a permanent redirect, which would outlast a later page.
+	it.each(
+		sectionsWithoutIndex
+	)("does not redirect %s, which has no index page, permanently", (address) => {
+		const redirect = redirects.find((entry) => entry.source === address);
+
+		expect(redirect?.permanent).toBe(false);
 	});
 
 	// A redirect runs before the page is looked up, so it would hide the page.

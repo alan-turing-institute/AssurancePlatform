@@ -306,8 +306,38 @@ describe("hasGoogleToken / getUserGoogleTokens (via hasGoogleToken)", () => {
 				userId: user.id,
 				errorName: "Error",
 				status,
+				oauthError: googleCode,
 			})
 		);
+		expect(JSON.stringify(logs.entries)).not.toContain("marker-in");
+	});
+
+	it.each([
+		["free text", "marker-in-body: no such client"],
+		["an object", { message: "marker-in-body" }],
+	])("logs no OAuth error when the response body's error is %s", async (_kind, bodyError) => {
+		const user = await createTestUser();
+		await setGoogleTokens(user.id, {
+			googleTokenExpiresAt: new Date(Date.now() - 60 * 1000),
+		});
+		mockRefreshAccessToken.mockRejectedValueOnce(
+			Object.assign(new Error("request failed"), {
+				response: { status: 401, data: { error: bodyError } },
+			})
+		);
+		const { hasGoogleToken } = await import(
+			"@/lib/services/google-drive-service"
+		);
+		const logs = captureLogs();
+
+		try {
+			await hasGoogleToken(user.id);
+		} finally {
+			logs.restore();
+		}
+
+		expect(logs.entries).toHaveLength(1);
+		expect(logs.entries[0]?.oauthError).toBeUndefined();
 		expect(JSON.stringify(logs.entries)).not.toContain("marker-in");
 	});
 

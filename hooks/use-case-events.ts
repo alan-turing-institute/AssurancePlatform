@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { logger } from "@/lib/logger";
-import { PLUGIN_MANIFEST } from "@/lib/plugins/manifest";
+import { PLUGIN_EVENT_TYPES } from "@/lib/plugins/manifest";
 import type {
 	SSEEvent,
 	SSEEventType,
@@ -96,7 +96,7 @@ export const CASE_EVENT_TYPES: SSEEventType[] = [
 	"element:detached",
 	"element:moved",
 	"permission:changed",
-	...PLUGIN_MANIFEST.flatMap((entry) => entry.events ?? []),
+	...PLUGIN_EVENT_TYPES,
 ];
 
 /**

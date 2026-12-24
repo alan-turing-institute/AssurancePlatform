@@ -28,13 +28,20 @@ TEA_MODELS_LOCAL_ADDRESSES=http://127.0.0.1:<model port> TOKEN_ENCRYPTION_KEY="$
 	scripts/serve-production-build.sh up <port>
 ```
 
-The stand-in is a small server you write. For a connection of the "OpenAI-compatible" type it answers `GET /models` and a streamed `POST /chat/completions`.
+The stand-in is a small server you write.
+For a connection of the "OpenAI-compatible" type it answers `GET /models` and a streamed `POST /chat/completions`.
 
 In the app, signed in as the seed user:
 
-1. Under Settings, Plugins, turn on the Case Assistant. The "AI models" block then appears.
-2. Add a connection with the same address, with the same host name and port. Another name for the same machine, such as `localhost`, can be saved but is refused on "Test" and in a chat.
+1. Under Settings, Plugins, turn on the Case Assistant.
+   The "AI models" block then appears.
+2. Add a connection with the same address, with the same host name and port, and a made-up key.
+   Another name for the same machine, such as `localhost`, can be saved but is refused on "Test" and in a chat.
+   Do not use "Quick setup", which takes a real key for an outside service.
 3. Under Jobs, choose that connection and a model for Chat, and press "Save".
+4. Open a case, choose "Case assistant" (the robot icon) in the toolbar and send a message.
+
+Stop the stand-in yourself when you have finished: `serve-production-build.sh down` does not stop it.
 
 ## 2. Check the changed pages
 
@@ -59,6 +66,7 @@ Each result's `baselineDelta` shows what is new.
 The five sign-in pages (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/auth-error`) are checked signed out; every other page is checked signed in as the seed user.
 Every page under `/docs` is compared with the shared `/docs` entry, unless the baseline has an entry for that exact path, which is used instead.
 The curriculum page `/docs/curriculum/tea-trainee/01-first-sip/exploration` embeds a canvas and has its own entry.
+The changelog page has its own entry because it sometimes shifts while loading; do not lower that figure after a run that shows no shift.
 The server's database also holds one trashed case with an archived Discover copy, so those pages are measured populated.
 If a change deliberately alters a page's accessibility or layout, regenerate the file from a fresh server with the command below (`5433` is the default container's port):
 
@@ -89,7 +97,7 @@ When the change adds or alters a dialog, card, panel or row, try these states to
   Load the screen 1280 and 390 pixels wide.
   The page does not scroll sideways, all the text can be read or is shortened with an ellipsis on purpose, and a short label beside it, such as an identifier, is still whole.
 - **Focus after closing.** Close each dialog or panel in every way it offers, such as Escape, its cancel or close button and confirming, and read `document.activeElement` each time, once the closing animation has ended.
-  Focus is on a visible control and never on the page body, including when the action removed the button that opened the dialog.
+  Focus is on a visible control, or on a heading or labelled region that the code moves it to on purpose, and never on the page body, including when the action removed the button that opened the dialog.
 
 ## 4. Stop the server
 

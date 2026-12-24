@@ -34,6 +34,8 @@ Rules marked **(run)** need a test, CI or command result, so ask the author for 
   The message is the service's own text, and it can quote a key, an address or a person's data.
 - Text written by a user or a model is drawn as plain text, or through the shared rendering settings in `lib/plugins/assistant/reply-markdown.ts`.
   For a new renderer, or a new plugin in that one, check each step that runs after the sanitiser (diagrams, formulae, code) for requests to other sites, raw HTML and links that open without confirmation, and ask for a test with hostile input for each.
+  A field that holds an address, such as an evidence node's sources, is the exception and may be drawn as a link.
+  Check that the link opens in a new tab with `rel="noopener noreferrer"`, and that a `javascript:` address does not run when it is pressed.
 
 ## 3. Values that are validated but not saved
 
@@ -42,6 +44,7 @@ Rules marked **(run)** need a test, CI or command result, so ask the author for 
 - In forms, check that new controls forward `ref` and are registered, so focus and validation reach them.
 - Saving a form that edits stored data leaves unchanged every stored value it does not show or cannot offer as a choice.
   A test loads such a value, saves without an edit and finds the stored data the same.
+  Where Save stays disabled until something changes, the test changes one unrelated field first and finds the rest the same.
 - A number or duration that comes from outside TEA and is used in date arithmetic has an upper limit in its schema, and a test at the limit and just above it.
 
 ## 4. Database transactions and queries
@@ -54,6 +57,7 @@ Rules marked **(run)** need a test, CI or command result, so ask the author for 
   Postgres does not index a foreign key by itself, and without one each delete of the referenced row reads the whole table.
 - For a new query that runs for every request, session or batch on a table that grows, the pull request names the index the query uses.
   Ask for the `EXPLAIN` output, taken on a table of realistic size or with `enable_seqscan` off **(run)**: on a small table Postgres often reads the whole table even when an index exists.
+  In the plan, a column the index looks up is listed under `Index Cond`; a column under `Filter` is checked row by row.
 
 ## 5. Tests that can fail
 
@@ -111,4 +115,5 @@ Rules marked **(run)** need a test, CI or command result, so ask the author for 
 
 - The timeout passed to `streamText` covers the whole reply, tool calls included.
   A tool's own wait must fit inside what is left of it.
-  `createCaseTools` receives the reply's cut-off time in its options as `replyDeadline`, in epoch milliseconds. A tool that waits must be given it.
+  `createCaseTools` receives the reply's cut-off time in its options as `replyDeadline`, in epoch milliseconds.
+  A tool that waits must be given it.

@@ -92,7 +92,10 @@ describe("GET /api/health when the database check passes", () => {
 		const answer = await ask();
 
 		expect(answer.status).toBe(200);
-		expect(["healthy", "degraded"]).toContain(answer.body.status);
+		const { latencyMs } = answer.body.checks.database;
+		expect(latencyMs).toEqual(expect.any(Number));
+		const expected = Number(latencyMs) > 1000 ? "degraded" : "healthy";
+		expect(answer.body.status).toBe(expected);
 		expect(Object.keys(answer.body).sort()).toEqual([
 			"checks",
 			"status",
@@ -102,8 +105,7 @@ describe("GET /api/health when the database check passes", () => {
 			"latencyMs",
 			"status",
 		]);
-		expect(answer.body.checks.database.status).toBe(answer.body.status);
-		expect(answer.body.checks.database.latencyMs).toEqual(expect.any(Number));
+		expect(answer.body.checks.database.status).toBe(expected);
 	});
 
 	it("answers 200 degraded, with a latency and no error field, when the check takes over a second", async () => {
