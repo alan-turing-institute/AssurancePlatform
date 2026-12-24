@@ -31,6 +31,8 @@ Rules marked **(run)** need a test or CI result, so ask the author for the evide
 - Error messages returned to clients do not reveal whether a resource exists or who owns it.
 - An outside service's failure (a model provider, a sign-in provider, storage, email) is logged by its error class and its status or code, never by its message and never as the whole error object.
   The message is the service's own text, and it can quote a key, an address or a person's data.
+- Text written by a user or a model is drawn as plain text, or through the shared rendering settings in `lib/plugins/assistant/reply-markdown.ts`.
+  For a new renderer, or a new plugin in that one, check each step that runs after the sanitiser (diagrams, formulae, code) for requests to other sites, raw HTML and links that open without confirmation, and ask for a test with hostile input for each.
 
 ## 3. Values that are validated but not saved
 
