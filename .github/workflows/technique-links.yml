@@ -1,0 +1,38 @@
+name: Check technique links
+
+# Asks the TEA Techniques site for every page that the content links to. It does
+# not run on pull requests or pushes and nothing depends on it, so a link that
+# the other site breaks never holds up a merge or a release.
+on:
+  schedule:
+    # Mondays at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check technique links
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check the links
+        run: bun x --no-install tsx scripts/check-technique-links.ts
