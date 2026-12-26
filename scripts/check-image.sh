@@ -7,6 +7,8 @@
 # It passes when, in order:
 #   - the image's start script applies the migrations,
 #   - /api/health answers 200,
+#   - no Prisma engine file was written after the container started (the image
+#     holds what it needs and downloaded none),
 #   - the log holds the address guard's self-check pass line,
 #   - the server is process 1 and runs as uid 1001,
 #   - for the bun image, the Prisma version inside the image equals the one
@@ -70,6 +72,13 @@ echo "health: 200"
 logs=$(docker logs "$app" 2>&1)
 grep -q "Migrations applied successfully" <<<"$logs" || fail "no migration success line in the log"
 echo "migrations: applied"
+
+# `docker diff` lists what changed since the container started, so an engine
+# that Prisma downloaded shows up there. Only a file's own name is matched.
+changes=$(docker diff "$app") || fail "docker diff could not list the container's changes"
+downloaded=$(grep -E '(schema-engine|query-engine|query_engine)[^/]*$' <<<"$changes" || true)
+[[ -z "$downloaded" ]] || fail "an engine file was written after the container started: ${downloaded//$'\n'/, }"
+echo "engines: none downloaded"
 
 # The guard's check runs at start-up; give a slow start a few seconds.
 for _ in $(seq 1 15); do

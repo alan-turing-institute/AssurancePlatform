@@ -63,11 +63,15 @@ RUN --mount=type=cache,target=/app/.next/cache \
 # by the "bun" variant. Prisma's and dotenv's own versions come from the app's
 # install; the packages they depend on are resolved afresh when this layer is
 # built, so they are not fixed by the lockfile.
+# The engine target is named because this stage lacks OpenSSL 3, so Prisma
+# would otherwise fetch an engine that the running image cannot use.
 FROM deps AS prisma-runtime
 RUN mkdir -p /opt/prisma && cd /opt/prisma \
   && bun -e 'const v = (n) => require(`/app/node_modules/${n}/package.json`).version; \
      require("fs").writeFileSync("package.json", JSON.stringify({ private: true, dependencies: { prisma: v("prisma"), dotenv: v("dotenv") } }))' \
-  && bun install --no-save
+  && PRISMA_CLI_BINARY_TARGETS=debian-openssl-3.0.x bun install --no-save \
+  && { test -x node_modules/@prisma/engines/schema-engine-debian-openssl-3.0.x \
+    || { echo "the Prisma schema engine for debian-openssl-3.0.x was not installed" >&2; exit 1; }; }
 
 # 3b. Production image on Node, copy all the files and run next
 FROM base-node AS runner-node
@@ -115,6 +119,7 @@ CMD ["./docker-entrypoint.sh"]
 FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS runner-bun
 WORKDIR /app
 
+# The user has no home folder on purpose; nothing in the image needs one.
 RUN groupadd -g 1001 nodejs && useradd -u 1001 -g nodejs -M -s /usr/sbin/nologin nextjs
 
 # The base image puts a `node` command on PATH that is a link to Bun. Take it
@@ -137,6 +142,8 @@ RUN chmod +x ./docker-entrypoint.sh
 
 # Read by docker-entrypoint.sh to pick the runtime for migrations and the server
 ENV TEA_SERVER_RUNTIME=bun
+# Stops Prisma's version check, a call to an outside server, at start-up
+ENV CHECKPOINT_DISABLE=1
 
 USER nextjs
 
